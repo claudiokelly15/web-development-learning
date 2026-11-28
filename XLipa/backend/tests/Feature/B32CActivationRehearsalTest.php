@@ -87,7 +87,8 @@ class B32CActivationRehearsalTest extends TestCase
         $activated = B32CRehearsal::schema();
         $order = DB::select("SELECT name FROM sqlite_master WHERE type='trigger' ORDER BY rowid");
         DB::purge('sqlite');
-        $this->assertSame(0, Artisan::call('migrate', ['--database' => 'sqlite', '--no-interaction' => true]));
+        $paths = array_merge(...array_map(fn (string $pattern): array => glob(database_path('migrations/'.$pattern)), ['0001_*.php', '2026_11_06_00000*.php', '2026_11_06_10000*.php']));
+        $this->assertSame(0, Artisan::call('migrate', ['--database' => 'sqlite', '--path' => $paths, '--realpath' => true, '--no-interaction' => true]));
         $this->assertEquals(B32CRehearsal::schema(), $activated);
         $this->assertEquals($order, DB::select("SELECT name FROM sqlite_master WHERE type='trigger' ORDER BY rowid"));
     }

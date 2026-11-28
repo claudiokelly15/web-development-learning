@@ -13,7 +13,7 @@ final class LedgerLifecycle
 
     public function run(User $actor, string $merchant, string $operation, Closure $work): array
     {
-        abort_unless(PHP_SAPI === 'cli' && getenv('XLIPA_SYNTHETIC_ONLY') === '1' && app()->environment('testing') && $this->admission->authorized($actor->id, $merchant, $operation), 503);
+        abort_unless(((PHP_SAPI === 'cli' && getenv('XLIPA_SYNTHETIC_ONLY') === '1' && app()->environment('testing')) || \App\Staging\StagingFundsAuthority::allowsOperation($operation)) && $this->admission->authorized($actor->id, $merchant, $operation), 503);
 
         return $this->ledger->lifecycleTransaction($actor, $merchant, function (PaymentStore $store, array $base) use ($actor, $merchant, $operation, $work): array {
             abort_unless($this->admission->authorized($actor->id, $merchant, $operation), 503);

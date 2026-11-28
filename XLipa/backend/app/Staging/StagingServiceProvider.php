@@ -28,6 +28,9 @@ final class StagingServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if (($this->app->make('staging.context')['funds_program'] ?? null) === StagingFundsAuthority::VERSION) {
+            $this->app->register(StagingFundsServiceProvider::class);
+        }
         if (($this->app->make('staging.context')['financial_program'] ?? null) === StagingFinancialAuthority::VERSION) {
             $this->app->make('router')->pushMiddlewareToGroup('web', StagingFinancialMiddleware::class);
         }

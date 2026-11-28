@@ -112,7 +112,7 @@ final class MockPaymentLedger
     public function administrativeRead(User $actor, string $merchant, PaymentStore $store, FundsAdmission $admission, Closure $work): array
     {
         $guard = function () use ($actor, $merchant, $admission): void {
-            abort_unless(PHP_SAPI === 'cli' && getenv('XLIPA_SYNTHETIC_ONLY') === '1' && app()->environment('testing') && auth()->id() === $actor->id && $admission->authorized($actor->id, $merchant, 'admin_read'), 503);
+            abort_unless(((PHP_SAPI === 'cli' && getenv('XLIPA_SYNTHETIC_ONLY') === '1' && app()->environment('testing')) || \App\Staging\StagingFundsAuthority::allowsOperation('admin_read')) && auth()->id() === $actor->id && $admission->authorized($actor->id, $merchant, 'admin_read'), 503);
             $current = User::query()->findOrFail($actor->id);
             abort_unless($current->getRawOriginal('account_status') === 'active' && $current->email_verified_at !== null && $current->auth_version === $actor->auth_version && session('auth_version') === $current->auth_version && $current->email_binding_version === $actor->email_binding_version, 403);
             Gate::forUser($current)->authorize('viewChiefWorkspace', PlatformRoleAssignment::class);
@@ -179,7 +179,7 @@ final class MockPaymentLedger
 
     private function run(User $actor, string $merchant, string $operation, Closure $work): array
     {
-        abort_unless(((PHP_SAPI === 'cli' && getenv('XLIPA_SYNTHETIC_ONLY') === '1' && app()->environment('testing')) || StagingFinancialAuthority::allows(['r24.ledger.post', 'r24.ledger.reconcile', 'r24.transactions.read'])) && $this->admission->authorized($actor->id, $merchant, $operation), 503);
+        abort_unless(((PHP_SAPI === 'cli' && getenv('XLIPA_SYNTHETIC_ONLY') === '1' && app()->environment('testing')) || StagingFinancialAuthority::allows(['r24.ledger.post', 'r24.ledger.reconcile', 'r24.transactions.read']) || ($operation === 'read' && \App\Staging\StagingFundsAuthority::merchantAllowed())) && $this->admission->authorized($actor->id, $merchant, $operation), 503);
 
         return $this->payments->accountingTransaction($actor, $merchant, function (PaymentStore $store, array $authority) use ($actor, $merchant, $operation, $work): array {
             abort_unless($this->admission->authorized($actor->id, $merchant, $operation), 503);

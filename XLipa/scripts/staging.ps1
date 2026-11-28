@@ -2,7 +2,7 @@
 param(
     [ValidateSet('Start','Stop','Status')][string]$Operation = 'Status',
     [string]$PhpPath = "$env:USERPROFILE/.config/herd/bin/php85/php.exe",
-    [ValidateSet('foundation','onboarding','payments')][string]$Profile = 'foundation'
+    [ValidateSet('foundation','onboarding','payments','funds')][string]$Profile = 'foundation'
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'

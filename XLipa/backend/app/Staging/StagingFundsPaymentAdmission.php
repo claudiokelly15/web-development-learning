@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Staging;
+
+use App\Actions\Payments\PaymentAdmission;
+
+final class StagingFundsPaymentAdmission extends PaymentAdmission
+{
+    public function authorized(int $actor, string $merchant, string $operation): bool
+    {
+        try {
+            $c = StagingFundsAuthority::current();
+
+            return $operation === 'read' && $c['action'] !== 'r25.chief.read' && $c['actor'] === $actor && $c['merchant'] === $merchant;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    public function milliseconds(): int
+    {
+        StagingFundsAuthority::current();
+
+        return (int) floor(microtime(true) * 1000);
+    }
+}

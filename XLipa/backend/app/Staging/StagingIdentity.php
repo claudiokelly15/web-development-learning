@@ -86,10 +86,13 @@ final class StagingIdentity
                 }
             }
         }
-        foreach (['staging-router.php', 'staging-control.php', 'financial-control.php'] as $file) {
+        foreach (['staging-router.php', 'staging-control.php', 'financial-control.php', 'funds-control.php'] as $file) {
             $hashes[$file] = hash_file('sha256', dirname($base).'/scripts/'.$file);
         }
         $hashes['financial-schema-v1.json'] = hash_file('sha256', __DIR__.'/financial-schema-v1.json');
+        foreach (['merchants/staging-funds', 'admin/staging-funds'] as $view) {
+            $hashes[$view] = hash_file('sha256', $base.'/resources/views/'.$view.'.blade.php');
+        }
         ksort($hashes);
 
         return hash('sha256', self::encode($hashes));

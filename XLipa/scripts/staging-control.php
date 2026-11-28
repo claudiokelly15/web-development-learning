@@ -82,7 +82,8 @@ try {
             'generation' => $id, 'store' => bin2hex(random_bytes(16)), 'root' => $root,
             'origin' => Identity::ORIGIN, 'profile' => 'foundation', 'release' => Identity::release(),
             'issued' => time(), 'expires' => time() + 28800, 'headers' => $headers,
-            'financial_program' => ($argv[2] ?? 'foundation') === 'payments' ? \App\Staging\StagingFinancialAuthority::VERSION : null];
+            'financial_program' => in_array($argv[2] ?? 'foundation', ['payments', 'funds'], true) ? \App\Staging\StagingFinancialAuthority::VERSION : null,
+            'funds_program' => ($argv[2] ?? '') === 'funds' ? \App\Staging\StagingFundsAuthority::VERSION : null];
         $app = StagingRuntime::application($context);
         $selection = Identity::read(str_replace('\\', '/', realpath(__DIR__.'/../backend/database/activation/b32c/selection-manifest.json')));
         foreach ([array_slice(array_keys($selection['foundation']), 0, 3), array_slice(array_keys($selection['foundation']), 3)] as $chunk) {
@@ -95,14 +96,19 @@ try {
             $context['schemas'][$kind] = Identity::schema($pdo);
             $pdo = null;
         }
-        if (in_array($argv[2] ?? 'foundation', ['onboarding', 'payments'], true)) {
+        if (in_array($argv[2] ?? 'foundation', ['onboarding', 'payments', 'funds'], true)) {
             $keys = [];
             foreach (['phone', 'nin', 'otp', 'contact', 'evidence', 'binding'] as $domain) {
                 $keys[$domain] = base64_encode(random_bytes(32));
             }
             saveJson($root.'/onboarding-keys.json', $keys);
-            if (($argv[2] ?? '') === 'payments') {
+            if (in_array($argv[2] ?? '', ['payments', 'funds'], true)) {
                 saveJson($root.'/r24-keys.json', ['mock' => base64_encode(random_bytes(32))]);
+            }
+            if (($argv[2] ?? '') === 'funds') {
+                saveJson($root.'/r25-keys.json', ['settlement' => base64_encode(random_bytes(32)), 'payout' => base64_encode(random_bytes(32))]);
+                mkdir($root.'/funds-provider', 0700);
+                saveJson($root.'/funds-destinations.json', []);
             }
             saveJson($root.'/workflow-provisioning.json', Identity::signed([...$context, 'purpose' => 'workflow-schema-provision', 'provision_profile' => WorkflowProvisioner::VERSION], $secret));
             WorkflowProvisioner::provision($id);

@@ -41,7 +41,8 @@ class B32SyntheticContractTest extends TestCase
         parent::setUp();
         DB::purge('sqlite');
         $this->assertSame(':memory:', DB::connection()->getDatabaseName());
-        $this->artisan('migrate', ['--database' => 'sqlite', '--no-interaction' => true])->assertExitCode(0);
+        $paths = array_merge(...array_map(fn (string $pattern): array => glob(database_path('migrations/'.$pattern)), ['0001_*.php', '2026_11_06_00000*.php', '2026_11_06_10000*.php']));
+        $this->artisan('migrate', ['--database' => 'sqlite', '--path' => $paths, '--realpath' => true, '--no-interaction' => true])->assertExitCode(0);
         $this->pdo = DB::connection()->getPdo();
         $this->keys = new SyntheticKeys;
         $this->service = new SyntheticVerification($this->pdo, $this->keys);
