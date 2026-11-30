@@ -2,14 +2,23 @@
 
 namespace App\Staging;
 
-use App\Actions\Payments\{FictionalFundsEvidence, FictionalPayoutProvider, LedgerLifecycle, MerchantWallet, MerchantWithdrawals, MockPaymentLedger, PaymentEngine, PaymentStore};
+use App\Actions\Payments\FictionalFundsEvidence;
+use App\Actions\Payments\LedgerLifecycle;
+use App\Actions\Payments\MerchantWallet;
+use App\Actions\Payments\MerchantWithdrawals;
+use App\Actions\Payments\MockPaymentLedger;
+use App\Actions\Payments\PaymentEngine;
+use App\Actions\Payments\PaymentStore;
 use PDO;
 
 final class StagingFundsServices
 {
     public readonly PaymentStore $store;
+
     public readonly LedgerLifecycle $funds;
+
     public readonly MerchantWallet $wallet;
+
     public readonly MerchantWithdrawals $withdrawals;
 
     public function __construct()
@@ -26,7 +35,7 @@ final class StagingFundsServices
         $evidence = self::evidence();
         $this->funds = new LedgerLifecycle($ledger, $admission, $evidence);
         $this->wallet = new MerchantWallet($ledger);
-        $this->withdrawals = new MerchantWithdrawals($this->funds, $admission, $evidence, new FictionalPayoutProvider($evidence, new StagingFundsProviderRegistry($context)));
+        $this->withdrawals = new MerchantWithdrawals($this->funds, $admission, $evidence, new StagingFundsProviderRegistry($context));
     }
 
     public static function evidence(): FictionalFundsEvidence

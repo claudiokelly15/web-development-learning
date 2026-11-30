@@ -22,9 +22,19 @@ final class StagingFundsAdmission extends FundsAdmission
         if (! $this->authorized($actor, $merchant, 'withdraw')) {
             return null;
         }
-        $destinations = StagingIdentity::read(StagingFundsAuthority::runtime()['root'].'/funds-destinations.json');
+        $context = StagingFundsAuthority::runtime();
+        $destinations = StagingIdentity::read($context['root'].'/funds-destinations.json');
+        $envelope = $destinations[$merchant.'|'.$reference] ?? null;
+        if (! is_array($envelope)) {
+            return null;
+        }
+        $destination = StagingIdentity::verified($envelope, $context['public']);
+        foreach (['runtime', 'generation', 'store', 'release'] as $key) {
+            StagingIdentity::check($destination[$key] === $context[$key]);
+        }
+        StagingIdentity::check($destination['merchant'] === $merchant && $destination['actor'] === $actor && $destination['reference'] === $reference && $destination['purpose'] === 'r25.destination' && $destination['issued'] <= time() && $destination['expires'] > time());
 
-        return $destinations[$merchant.'|'.$reference] ?? null;
+        return ['reference' => $destination['reference'], 'mask' => $destination['mask']];
     }
 
     public function milliseconds(): int
