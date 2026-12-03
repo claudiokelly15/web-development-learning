@@ -4,8 +4,11 @@ namespace Tests\Feature;
 
 use App\Http\Middleware\EnsureAuthenticationReady;
 use App\Staging\StagingCapability;
+use App\Staging\StagingFundsAuthority;
+use App\Staging\StagingFundsServiceProvider;
 use App\Staging\StagingIdentity as Identity;
 use App\Staging\StagingServiceProvider;
+use Illuminate\Support\Facades\Route;
 use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -189,5 +192,23 @@ class StagingFoundationTest extends TestCase
         $this->assertFalse(collect(app('router')->getRoutes())->contains(fn ($route) => str_starts_with($route->uri(), 'staging/')));
         $this->expectException(\LogicException::class);
         app()->register(StagingServiceProvider::class);
+    }
+
+    public function test_funds_routes_registered_after_boot_can_generate_named_urls_without_financial_authority(): void
+    {
+        app()->instance('staging.context', [...$this->context, 'funds_program' => StagingFundsAuthority::VERSION]);
+        app()->register(StagingFundsServiceProvider::class);
+        $merchant = str_repeat('0', 26);
+        $record = 'payment_00000000-0000-4000-8000-000000000000';
+        foreach (['r25.wallet' => '/merchants/'.$merchant.'/finances/wallet',
+            'r25.transactions' => '/merchants/'.$merchant.'/finances/transactions',
+            'r25.transaction' => '/merchants/'.$merchant.'/finances/transactions/'.$record,
+            'r25.withdrawals' => '/merchants/'.$merchant.'/finances/withdrawals',
+            'r25.chief' => '/admin/finances/'.$merchant] as $name => $path) {
+            $this->assertTrue(Route::has($name), $name.' is immediately available after provider boot');
+            $parameters = $name === 'r25.transaction' ? ['merchant' => $merchant, 'record' => $record] : ['merchant' => $merchant];
+            $this->assertSame($path, route($name, $parameters, false));
+        }
+        $this->assertFalse(StagingFundsAuthority::merchantAllowed());
     }
 }

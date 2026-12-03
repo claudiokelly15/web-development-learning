@@ -26,7 +26,9 @@ final class StagingBoundary
                 || preg_match('~^admin/applications(?:/[A-Za-z0-9]{26}(?:/decision)?)?$~D', $path));
         $payments = ($context['financial_program'] ?? null) === StagingFinancialAuthority::VERSION
             && (preg_match('~^merchants/[A-Za-z0-9]{26}/payment-products(?:/[a-z0-9/-]+)?$~D', $path) || preg_match('~^fictional-checkout/[a-f0-9]{64}$~D', $path));
-        abort_unless($allowed || $onboarding || $payments, 403, 'This capability is unavailable in staging.');
+        $funds = ($context['funds_program'] ?? null) === StagingFundsAuthority::VERSION
+            && StagingFundsMiddleware::action($path, $request->method()) !== null;
+        abort_unless($allowed || $onboarding || $payments || $funds, 403, 'This capability is unavailable in staging.');
         if (! $onboarding) {
             abort_if($request->hasAny(['nin', 'code', 'subject_claim', 'declaration']), 403, 'Identity collection is unavailable.');
         }

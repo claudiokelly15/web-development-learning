@@ -10,7 +10,7 @@ const root = path.join(anchor, state.runtime);
 const origin = 'http://127.0.0.2:18762';
 const php = 'C:/Users/hp/.config/herd/bin/php85/php.exe';
 const evidence = [];
-function check(value, label) { assert.ok(value, label); evidence.push(label); }
+function check(value, label) { assert.ok(value, label); evidence.push(label); process.stdout.write(JSON.stringify({check:label,status:'PASS'})+'\n'); }
 function control(operation, ...args) {
   return execFileSync(php, ['-d','auto_prepend_file=','-d','auto_append_file=','-d','allow_url_fopen=0',path.join(__dirname,'staging-control.php'),operation,state.runtime,...args], {encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
 }
@@ -141,6 +141,7 @@ async function account(label,role='merchant') {
   const rejectedCommand=rejectedForm.response.text.match(/name="command" value="([a-f0-9]{32})"/)[1];
   check((await rejected.browser.request(`/merchants/${rejected.merchant}/onboarding/complete`,{_token:rejectedForm.token,command:rejectedCommand,business_name:'Fictional Rejection Business'})).status===200,'Separate fictional application completes its own business name');
   const secondApplication=await verifyAndSubmit(rejected);
+  fs.writeFileSync(path.join(root,'browser-acceptance-handoff.json'),JSON.stringify({owner:{actor:owner.actor,merchant:owner.merchant,application},chief:{actor:chief.actor},staff:{actor:staff.actor},rejected:{actor:rejected.actor,merchant:rejected.merchant,application:secondApplication}}));
   check((await owner.browser.request(`/merchants/${rejected.merchant}/onboarding/complete`)).status===404,'Merchant A cannot read Merchant B private completion');
   check((await owner.browser.request(`/merchants/${rejected.merchant}/verification/contact`,{_token:form.token,context_version:'0',password:owner.password,phone:'+255600000000'})).status===403,'Merchant A cannot mutate Merchant B verification');
   control('grant-decision-read',chief.email,secondApplication);
@@ -148,7 +149,7 @@ async function account(label,role='merchant') {
   control('prepare-decision',chief.email,secondApplication,'rejected','fictional_incomplete_requirements');
   control('assure-chief',chief.email,secondApplication);
   decision=await chief.browser.request(`/admin/applications/${secondApplication}/decision`,{_token:review.token});
-  check(decision.status===200 && JSON.parse(decision.text).status==='rejected','Separate application receives an immutable authorized rejection');
+  check(decision.status===200 && JSON.parse(decision.text).status==='rejected',`Separate application receives an immutable authorized rejection (${decision.status}, ${decision.text.slice(0,300)})`);
   check((await rejected.browser.request(`/merchants/${rejected.merchant}/applications/integrated`)).text.includes('rejected'),'Merchant sees persisted rejection');
   const revoked=JSON.parse(control('grant-workflow',rejected.email,'onboarding.application.read'));
   control('revoke',revoked.capability);

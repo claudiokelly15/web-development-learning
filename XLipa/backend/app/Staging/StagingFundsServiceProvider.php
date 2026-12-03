@@ -27,6 +27,9 @@ final class StagingFundsServiceProvider extends ServiceProvider
                 }
             });
             Route::middleware($middleware)->get('/admin/finances/{merchant}', [StagingFundsController::class, 'handle'])->whereUlid('merchant')->name('r25.chief');
+            $routes = $this->app->make('router')->getRoutes();
+            $routes->refreshNameLookups();
+            $routes->refreshActionLookups();
         });
     }
 }

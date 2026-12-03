@@ -274,22 +274,36 @@ PHP;
         $this->assertIsResource($process);
         try {
             $ready = false;
-            for ($attempt = 0; $attempt < 100; $attempt++) {
+            $deadline = hrtime(true) + 15_000_000_000;
+            while (hrtime(true) < $deadline) {
                 clearstatcache();
                 if (is_file($this->root.'/checkpoint')) {
                     $ready = true;
                     break;
                 }
+                if (! proc_get_status($process)['running']) {
+                    break;
+                }
                 usleep(20000);
             }
-            $this->assertTrue($ready, 'Child reached the open DDL transaction');
         } finally {
-            proc_terminate($process);
+            $terminated = proc_terminate($process, 9);
+            $exitDeadline = hrtime(true) + 5_000_000_000;
+            do {
+                $running = proc_get_status($process)['running'];
+                if ($running) {
+                    usleep(20000);
+                }
+            } while ($running && hrtime(true) < $exitDeadline);
+            $diagnostic = $running ? 'Child did not exit' : stream_get_contents($pipes[2]);
             foreach ($pipes as $pipe) {
                 fclose($pipe);
             }
             proc_close($process);
         }
+        $this->assertTrue($ready, 'Child reached the open DDL transaction. '.$diagnostic);
+        $this->assertTrue($terminated, 'Child termination succeeded');
+        $this->assertFalse($running, 'Child exited before inspecting rollback');
         FinancialSchema::blank($this->pdo, $this->context);
         $this->expectException(\LogicException::class);
         FinancialSchema::assertReady($this->pdo, $this->context);
