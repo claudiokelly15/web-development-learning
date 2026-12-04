@@ -24,7 +24,7 @@ async function main(){
   const profile=path.join(owned,'profile');
   const evidence=path.join(__dirname,'../.recovery','r25-browser-'+Date.now());fs.mkdirSync(evidence);
   const browser=spawn(chrome,['--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-component-update','--disable-sync','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'],{windowsHide:true,stdio:'ignore'});
-  let socket,send,command,browserVersion;const results=[],blocked=[],loginRequests=[];
+  let socket,send,command,browserVersion;const results=[],blocked=[],loginRequests=[],navigation=[];
   try{
     const portFile=path.join(profile,'DevToolsActivePort');
     for(let n=0;n<150&&!fs.existsSync(portFile);n++)await new Promise(r=>setTimeout(r,100));
@@ -78,6 +78,13 @@ async function main(){
           const metrics=await evaluate(`(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const fields=[...document.querySelectorAll('input:not([type=hidden]),textarea,select')];return {url:location.pathname+location.search,width:innerWidth,scroll:document.documentElement.scrollWidth,title:document.title,staging:!!document.querySelector('[data-xlipa-staging]'),brokenImages:[...document.images].filter(i=>!i.complete||!i.naturalWidth).length,styles:[...document.querySelectorAll('link[rel=stylesheet]')].every(l=>!!l.sheet),unlabelled:fields.filter(i=>!i.labels?.length&&!i.getAttribute('aria-label')&&!i.getAttribute('aria-labelledby')).length,sensitive:document.body.textContent.includes('FICTIONAL-ABCDEFGH'),forms:document.forms.length};})()`);
           assert.equal(metrics.url,route);assert.ok(metrics.staging);assert.ok(metrics.scroll<=width+1,`${route}: horizontal overflow ${metrics.scroll} at ${width}`);assert.equal(metrics.brokenImages,0);assert.ok(metrics.styles);assert.equal(metrics.unlabelled,0);assert.equal(metrics.sensitive,false);
           assert.equal(metrics.title,group.role==='chief'?'Fictional financial oversight | XLipa':'Merchant finances | XLipa');
+          if(route===base+'/transactions'){
+            metrics.history=await evaluate(`(()=>{const region=document.querySelector('.r25-scroll'),table=region.querySelector('table');return {focusable:region.tabIndex===0,headers:[...table.querySelectorAll('th')].map(th=>({text:th.textContent.trim(),width:th.getBoundingClientRect().width,scope:th.scope})),states:[...table.querySelectorAll('tr[data-settlement-state]')].map(tr=>tr.dataset.settlementState),client:region.clientWidth,scroll:region.scrollWidth};})()`);
+            assert.ok(metrics.history.focusable);assert.ok(metrics.history.headers.every(h=>h.scope==='col'&&h.width>=90));assert.deepEqual(metrics.history.headers.map(h=>h.text),['Payment reference / created','Amount (TZS)','Payment / accounting','Settlement']);assert.ok(metrics.history.states.includes('settled_simulated'));assert.ok(metrics.history.states.includes('not_applicable'));assert.ok(metrics.history.states.includes('unresolved'));
+            if(metrics.history.scroll>metrics.history.client){await evaluate('document.querySelector(".r25-scroll").focus()');await command('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});await command('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});await new Promise(r=>setTimeout(r,250));metrics.history.keyboardScroll=await evaluate('document.querySelector(".r25-scroll").scrollLeft');assert.ok(metrics.history.keyboardScroll>0);await evaluate('document.querySelector(".r25-scroll").scrollLeft=0');}
+          }
+          if(route.includes('/finances/transactions/')){metrics.detail=await evaluate('({state:document.querySelector("[data-settlement-state]").dataset.settlementState,text:document.querySelector(".r25-records").textContent,audit:!!document.querySelector(".r25-audit summary")})');assert.equal(metrics.detail.state,'settled_simulated');assert.ok(metrics.detail.text.includes('Settled — fictional funds'));assert.ok(metrics.detail.text.includes('Unavailable — reservations'));assert.ok(metrics.detail.text.includes('EAT'));assert.ok(!metrics.detail.text.includes('unproven'));assert.ok(metrics.detail.audit);}
+          if(width===390){await evaluate('document.querySelector(".premium-nav-toggle").focus()');for(const type of ['keyDown','keyUp'])await command('Input.dispatchKeyEvent',{type,key:' ',code:'Space',windowsVirtualKeyCode:32});metrics.menu=await evaluate('({checked:document.querySelector(".premium-nav-toggle").checked,visible:getComputedStyle(document.querySelector(".dash-sidebar>.dash-navigation")).display!=="none"})');assert.ok(metrics.menu.checked&&metrics.menu.visible);for(const type of ['keyDown','keyUp'])await command('Input.dispatchKeyEvent',{type,key:' ',code:'Space',windowsVirtualKeyCode:32});}
           if(group.role==='confirmed-customer'){assert.equal(await evaluate('document.querySelector("[data-state]")?.dataset.state'),'confirmed');}
           await command('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});await command('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
           metrics.keyboard=await evaluate('({tag:document.activeElement?.tagName,tabIndex:document.activeElement?.tabIndex,role:document.activeElement?.getAttribute("role"),html:document.activeElement?.outerHTML.slice(0,300),focused:document.hasFocus()})');
@@ -86,11 +93,16 @@ async function main(){
           const shot=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip:{x:0,y:0,width,height:area.height,scale:1}});
           const file=`${group.role}-${group.pages.indexOf(route)}-${width}.png`;fs.writeFileSync(path.join(evidence,file),Buffer.from(shot.data,'base64'));
           results.push({role:group.role,route,width,height,...metrics,screenshot:file});
-          assert.ok(['A','BUTTON','INPUT','SELECT','TEXTAREA'].includes(metrics.keyboard.tag),JSON.stringify(metrics.keyboard));
+          assert.ok(['A','BUTTON','INPUT','SELECT','TEXTAREA','SUMMARY'].includes(metrics.keyboard.tag)||(metrics.keyboard.role==='region'&&metrics.keyboard.tabIndex===0),JSON.stringify(metrics.keyboard));
         }
       }
+      if(group.role==='merchant'){
+        funds('grant',owner.email,'r25.transactions.read','','{}');await navigate(base+'/transactions');
+        funds('grant',owner.email,'r25.transaction.read',handoff.record,'{}');await evaluate(`document.querySelector('a[href="'+${JSON.stringify(origin+base+'/transactions/'+handoff.record)}+'"]').click()`);await ready(base+'/transactions/'+handoff.record);navigation.push('History reference opens its exact transaction');
+        funds('grant',owner.email,'r25.wallet.read','','{}');await evaluate('document.querySelector(".r25-record-nav a").click()');await ready(base+'/wallet');navigation.push('Detail wallet link opens merchant wallet');
+      }
     }
-    const report={status:'PASS',runtime:state.runtime,origin,browserExecutable:chrome,browserVersion,method:'Owned headless Chrome, fresh temporary profile, ephemeral loopback CDP, exact-origin GET/HEAD and login/logout POST only',pages:groups.reduce((n,g)=>n+g.pages.length,0),viewportChecks:results.length,originDenials,blocked,results};
+    const report={status:'PASS',runtime:state.runtime,origin,browserExecutable:chrome,browserVersion,method:'Owned headless Chrome, fresh temporary profile, ephemeral loopback CDP, exact-origin GET/HEAD and login/logout POST only',pages:groups.reduce((n,g)=>n+g.pages.length,0),viewportChecks:results.length,originDenials,blocked,navigation,results};
     fs.writeFileSync(path.join(evidence,'qa.json'),JSON.stringify(report,null,2));
     fs.writeFileSync(path.join(root,'funds-browser-qa-location.json'),JSON.stringify({evidence,status:'PASS',viewportChecks:results.length}));
     process.stdout.write(JSON.stringify({status:'PASS',pages:report.pages,viewportChecks:results.length,evidence})+'\n');

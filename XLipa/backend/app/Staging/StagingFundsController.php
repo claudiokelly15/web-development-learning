@@ -23,6 +23,9 @@ final class StagingFundsController
                     'r25.chief.read' => ['funds' => $s->funds->chiefOverview($actor, $merchant, $s->store)],
                     default => abort(403),
                 };
+                if (in_array($c['action'], ['r25.transactions.read', 'r25.transaction.read'], true)) {
+                    $data = (new StagingTransactionPresentation($s->funds))->present($actor, $merchant, $data);
+                }
 
                 return $request->expectsJson() ? response()->json($data) : response()->view($c['action'] === 'r25.chief.read' ? 'admin.staging-funds' : 'merchants.staging-funds', ['data' => $data, 'merchantId' => $merchant, 'chief' => $c['action'] === 'r25.chief.read']);
             }

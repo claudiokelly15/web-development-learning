@@ -49,6 +49,8 @@ function funds(op,...args) {
   const grant=(action,ref='',input={},status='unresolved')=>funds('grant',owner.email,action,ref,JSON.stringify(input),status);
   const post=(route,input={})=>browser.request(route,{_token:csrf,...input});
   async function wallet(){grant('r25.wallet.read');const r=await browser.request(base+'/wallet');assert.equal(r.status,200,r.text);return JSON.parse(r.text).funds;}
+  async function detail(record){grant('r25.transaction.read',record);const r=await browser.request(base+'/transactions/'+record);assert.equal(r.status,200,r.text);return JSON.parse(r.text).transaction;}
+  async function history(){grant('r25.transactions.read');const r=await browser.request(base+'/transactions');assert.equal(r.status,200,r.text);return JSON.parse(r.text).transactions;}
   async function action(name,ref='',input={},status='unresolved',expected=200){
     const g=grant(name,ref,input,status);const r=await post(g.resource,input);assert.equal(r.status,expected,r.text);return JSON.parse(r.text);
   }
@@ -73,12 +75,21 @@ function funds(op,...args) {
     check(position.operational_available_tzs===0&&position.reconciliation==='balanced','Operational funds remain zero and ledger balanced');
     const again=await action('r25.withdrawal.reconcile',prior.reference,{},'confirmed');
     check(again.receipt_id===terminal.receipt_id,'Separately admitted repeated reconciliation returns one receipt');
+    const transaction=await detail(prior.record);
+    check(transaction.settlement_status==='settled_simulated'&&transaction.settled_tzs===12500&&transaction.withdrawable_tzs===null,'Settled transaction stays accurate after pooled reservations and payouts');
+    const rows=await history();check(rows.find(r=>r.record_id===prior.record).settlement_journal_id===transaction.settlement_journal_id,'History and detail retain the same verified settlement journal');
+    const chief=JSON.parse(fs.readFileSync(path.join(root,`account-${handoff.chief.actor}.json`))),chiefBrowser=new Browser(),chiefLogin=await chiefBrowser.form('/xlipasignin.html');
+    check((await chiefBrowser.request('/login',{_token:chiefLogin.token,email:chief.email,password:chief.password})).status===302,'Ordinary Chief login for consistency');
+    funds('chief',chief.email,merchant);const chiefRead=await chiefBrowser.request('/admin/finances/'+merchant);assert.equal(chiefRead.status,200,chiefRead.text);const oversight=JSON.parse(chiefRead.text).funds;
+    check(JSON.stringify(oversight.position)===JSON.stringify(position)&&oversight.settlements.some(s=>s.id===transaction.settlement_journal_id&&s.source_journal===transaction.journal_id),'Wallet Chief history and detail agree on verified settlement and exact pooled position');
     fs.writeFileSync(path.join(root,'funds-final-acceptance.json'),JSON.stringify({status:'PASS',checks:evidence.length,evidence,position,reference:prior.reference},null,2));
     fs.writeFileSync(path.join(root,'funds-browser-handoff.json'),JSON.stringify({actor:owner.id||handoff.owner.actor,merchant,record:prior.record,chief:handoff.chief.actor}));
     return;
   }
-  grant('r25.transactions.read');const history=await browser.request(base+'/transactions');assert.equal(history.status,200,history.text);
-  const record=JSON.parse(history.text).transactions.find(row=>row.accounting_status==='posted');assert.ok(record);
+  const initialRows=await history();
+  const record=initialRows.find(row=>row.accounting_status==='posted');assert.ok(record);
+  if(!process.argv.includes('--resume-settled'))check(record.settlement_status==='unsettled'&&record.settled_at===null&&record.withdrawable_tzs===null,'Confirmed posted transaction awaits its own verified settlement');
+  check(initialRows.some(row=>row.status==='failed'&&row.settlement_status==='not_applicable')&&initialRows.some(row=>row.status==='unresolved'&&row.settlement_status==='unresolved'),'Failed and unresolved history rows do not claim settlement');
   if(process.argv.includes('--resume-settled')) {
     check(position.simulated_available_tzs===12500&&position.reserved_tzs===0&&position.completed_fictional_payout_tzs===0,'Recover exactly one completed settlement without replay');
   } else {
@@ -97,6 +108,9 @@ function funds(op,...args) {
   check((await post(conflict.resource)).status===409,'Changed settlement evidence for the same source is rejected');
   position=(await wallet()).position;
   check(position.simulated_available_tzs===12500&&position.pending_obligation_tzs===0,'Exactly 12500 available after settlement');
+  const settledTransaction=await detail(record.record_id);
+  check(settledTransaction.settlement_status==='settled_simulated'&&settledTransaction.settled_tzs===12500&&settledTransaction.settlement_journal_id&&settledTransaction.settled_at>0&&settledTransaction.withdrawable_tzs===null,'Transaction-specific settled amount and evidence replace unproven without inventing availability');
+  check((await history()).find(row=>row.record_id===record.record_id).settlement_journal_id===settledTransaction.settlement_journal_id,'Settled history and detail match the exact source journal');
   funds('destination',owner.email,'fictional_r25_destination');
   async function reserve(amount,key){return action('r25.withdrawal.request','',{amount_tzs:String(amount),destination:'fictional_r25_destination',request_key:key});}
   const wrongDestination={amount_tzs:'100',destination:'unapproved_destination',request_key:'r25_bad_destination_001'};
