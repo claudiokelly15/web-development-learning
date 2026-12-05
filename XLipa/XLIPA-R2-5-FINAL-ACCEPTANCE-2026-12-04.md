@@ -1,54 +1,62 @@
-# XLipa R2.5 verification — owner review, FINAL PASS withheld
+﻿# XLipa R2.5 implementation and final acceptance — technical PASS
 
-Verification completed on 4 December 2026 (Africa/Nairobi). Accepted core completion remains **68%**, pending resolution and owner acceptance of the presentation findings below. No R2.6 work is included.
+Final evidence recovery and acceptance review completed on **5 December 2026 (Africa/Nairobi)**. **R2.5 implementation and technical acceptance requirements PASS. STOP FOR OWNER REVIEW.** Formal owner acceptance remains the owner's decision. No R2.6 work is included.
 
-The existing implementation demonstrates independently authenticated fictional settlement, exact integer TZS balances, withdrawal reservation, approved destination and payload binding, durable fictional provider dispatch, callback evidence, independent success/failure reconciliation, idempotent receipts, unknown-outcome quarantine, merchant wallet/history/detail and independently scoped read-only Chief oversight. Operational financial services remain disabled.
+This report supersedes the presentation findings and withheld technical PASS in the earlier report. That report remains unchanged at `.recovery/r25-pre-correction-owner-report.md`. The existing presentation corrections and verification were completed before this resumed review; this review changed no application code.
 
-## Recovered final-source results
+## Implementation accepted within the fictional staging boundary
 
-| Check | Result | Preserved evidence under `.recovery/` |
+R2.5 demonstrates independently authenticated fictional settlement, exact integer TZS balances, withdrawal reservation, approved destination and payload binding, durable fictional provider dispatch, callback evidence, independent success/failure reconciliation, idempotent receipts, unknown-outcome quarantine, merchant Wallet/History/Detail and independently scoped read-only Chief oversight. Operational financial services remain disabled.
+
+The corrected staging presentation adapter validates the existing lifecycle authority and reads sealed settlement evidence against the exact merchant, source journal, payment reference and amount. History and Detail distinguish verified settlement from confirmed payment, pending accounting, failed payment and unresolved outcomes. Detail reports the verified transaction settlement and journal without inventing transaction-specific withdrawable funds: reservations and payouts belong to the merchant pool. Wallet and Chief oversight show that authoritative pooled position.
+
+History now has spaced, scoped column headings, readable amounts and a labelled, keyboard-scrollable region on narrow screens. Detail uses readable labels and EAT timestamps, with exact raw audit values in an expandable section. These corrections repair presentation without changing the ledger or assigning pooled withdrawals to individual transactions.
+
+## Final comprehensive regression recovered — no rerun
+
+The pending original run completed successfully on 4 December. Its preserved log, JUnit and exit file agree:
+
+| Check | Result |
+| --- | --- |
+| Comprehensive result | **1,498 tests / 23,588 assertions; exit 0** |
+| Unit suite | 116 tests / 537 assertions |
+| Feature suite | 1,382 tests / 23,051 assertions |
+| Failures / errors / skips | **0 / 0 / 0** |
+| Exclusions | **None from the configured Unit and Feature suites** |
+| Runtime | PHP 8.5.13; PHPUnit 12.5.38; 18 minutes 29.162 seconds |
+
+Evidence: `.recovery/r25-correction-final-comprehensive.log`, `.xml` and `-exit.txt`. The JUnit contains 1,498 test cases and no failure, error or skipped nodes. All **49 configured test classes** are represented, including the inherited compatibility class (51 tests / 1,172 assertions). The optional offline export test executed (1 / 294); it was not skipped. Presentation coverage is 8 / 369 within the comprehensive result and also passed the focused run. These overlapping results are not additive.
+
+The unchanged `phpunit.xml` includes both complete test directories without exclusion configuration and selects `tests/bootstrap-isolated.php`. That bootstrap uses public synthetic values and in-memory SQLite without loading a working environment file. Preserved export fixtures and the final export-path record remain available. No regression rerun was necessary.
+
+## Preserved final acceptance evidence
+
+All paths below are under `.recovery/`.
+
+| Check | Result | Evidence |
 | --- | --- | --- |
-| Unfiltered comprehensive regression | Exit 0; 1,490 tests, 23,219 assertions; zero failures, errors or skips | `r25-route-fixed-comprehensive.log`, `.xml`, `-exit.txt` |
-| Protected verifier | Exit 0; 29 frozen pins, 3 manifest digests, 4 INT-05 pins, 4 isolation guards; 292 PHP syntax checks; 15 non-mutating Pint checks; 33 tests / 971 assertions and 546 tests / 4,910 assertions; isolation and source preservation passed | `r25-route-fixed-protected.log`, `-exit.txt` |
-| Named-route registration | Exit 0; 1 test / 11 assertions; provider refreshes name/action lookups after boot-time registration | `r25-route-name-after-fix.log`, `.xml` |
-| Original final-generation HTTP | Exit 0; onboarding 57 checks, payments 43 checks, funds 20 pre-restart checks; wallet HTML 200 | `r25-route-fixed-onboarding-http.log`, `r25-route-fixed-payments-http.log`, `r25-route-fixed-funds-before-restart.log`, `r25-route-fixed-wallet-html-preflight.log` |
+| Protected verification | Exit 0; 29 frozen pins, 3 manifest digests, 4 INT-05 pins, 4 isolation guards; 294 PHP syntax checks; 15 non-mutating Pint checks; 33 / 971 and 546 / 4,910; isolation and source preservation PASS | `r25-correction-final-protected.log`, `-exit.txt` |
+| Ordinary onboarding HTTP | 57 checks; exit 0 | `r25-correction-final-onboarding-http.log`, `-exit.txt` |
+| Ordinary payments HTTP | 43 checks; exit 0 | `r25-correction-final-payments-http.log`, `-exit.txt` |
+| Funds before restart | 24 PASS checks; exit 0 | `r25-correction-final-funds-before-restart.log`, `-exit.txt` |
+| Owned process restart | PID 572 replaced by 2460; ownership verified; same generation retained | `r25-correction-final-process-restart.json`, `r25-correction-final-restart-health.json` |
+| Funds after restart | 13 PASS checks; exit 0; exact settlement journal retained across History/Detail and Wallet/Chief consistency confirmed | `r25-correction-final-funds-after-restart.log`, `-exit.txt`, `r25-correction-final-financial-position.json` |
+| Responsive browser and clean capture | Both exit 0; four pages at 390×844, 768×1024 and 1440×1000; 12/12 viewport checks per run | `r25-correction-final-responsive-browser.log`, `r25-correction-final-browser-clean-capture.log`, corresponding exit files; `r25-browser-1796406484190/` and `r25-browser-1796406663748/` |
 
-Counts from separate runs are overlapping coverage and must not be added as unique tests. The eight settlement/withdrawal regression tests passed 372 assertions in the comprehensive run.
+Final signed generation: `run-945a80c6a22fb0dec55bfe3cbb99669c`. Readiness evidence confirms ordinary `cli-server`, not console/testing, accepted schema ready and operational finance denied. The generation was subsequently stopped and retired through the approved script; stores and evidence were retained (`r25-correction-final-stop.log`). No server restart was needed during this review.
 
-## Fresh final-source HTTP and restart acceptance
+Provider acceptance survived restart byte-for-byte; repeated dispatch did not redispatch the claimed payout. Independent reconciliation completed one payout and a separately admitted repeat returned the same receipt. Failure reconciliation released funds; an unresolved outcome retained its reservation. Signed command binding, replay denial, tenant isolation and revocation checks passed.
 
-The prior process was absent at recovery. Its generation and all financial evidence were retained, then retired through the unchanged approved staging script. Checkpoint hashes matched for the recorded application and test files; the browser harness hash differed. No source was reverted. Fresh signed generation: `run-157c97414d5c652eb62ae9c091d5f1bd`.
+**Final conservation: TZS 12,500 settled = 8,500 simulated available + 1,500 quarantined/reserved + 2,500 completed fictional payout.** Pending obligation and operational available balance are both TZS 0; reconciliation is balanced. History and Detail retain the exact verified source settlement while Wallet and Chief show the resulting pool.
 
-| Check | Result | Evidence under `.recovery/` |
-| --- | --- | --- |
-| Ordinary onboarding HTTP | 57 checks; exit 0 | `r25-owner-review-onboarding.log`, `-exit.txt` |
-| Ordinary payment HTTP | 43 checks; exit 0 | `r25-owner-review-payments.log`, `-exit.txt` |
-| Ordinary funds HTTP before restart | 20 checks; exit 0 | `r25-owner-review-funds-before-restart.log`, `-exit.txt` |
-| Owned process restart | Same generation; PID 22104 replaced by 8776 after executable, command line and start-time verification | `r25-owner-review-process-restart.json` |
-| Funds after readiness-confirmed restart | 9 checks; exit 0 | `r25-owner-review-funds-after-restart-ready.log`, `-exit.txt` |
+Browser evidence retains loaded styles, no broken images or document-level horizontal overflow, labelled visible controls and bounded keyboard checks. Narrow History uses intentional contained scrolling, with keyboard scrolling verified; desktop columns fit. History links open the exact transaction and Detail links return to Wallet. Missing, null and foreign login Origins returned 403. Browser checks and screenshots remain preserved; these bounded results do not claim screen-reader certification or production acceptance.
 
-The first immediate post-restart request received ECONNREFUSED before the server listened. It executed no financial command. That exit-1 diagnostic is preserved in `r25-owner-review-funds-after-restart.log`; readiness was then confirmed before the explicit after-restart acceptance was run. No uncertain financial command was blindly retried.
+## Integrity, completion estimate and boundary
 
-Provider acceptance survived byte-for-byte. Reservations survived restart. Repeated dispatch did not redispatch the claimed payout or alter provider acceptance. Independent reconciliation issued one terminal receipt, and a separately admitted repeat returned that receipt. A reconciled failure released TZS 1,000; an unresolved TZS 1,500 remained reserved.
+All **9/9** recorded final application/test/harness hashes in `r25-correction-final-source-hashes.json` match current files. All **8/8** earlier accepted evidence hashes in `r25-correction-preserved-accepted-evidence.json` match, including earlier comprehensive, protected, financial and restart evidence. Both approved script hashes match `r25-authorized-script-hashes.json`: `staging.ps1` and `verify-isolated.ps1` are unchanged. Prior HTTP/browser evidence, diagnostics and quarantined evidence remain retained. A new recovery verification record captures these checks and SHA-256 hashes of final evidence and both final browser captures: `r25-final-acceptance-recovery-verification-2026-12-05.json`.
 
-Final conservation: **TZS 12,500 settled = 8,500 simulated available + 1,500 quarantined/reserved + 2,500 completed fictional payout**. Operational available balance is TZS 0 and reconciliation is balanced. Earlier accepted restart evidence in `r25-accepted-process-restart.json` and `r25-accepted-funds-after-restart.log` remains preserved independently.
+Source HEAD on resumption was `bd1eca8f099099b5de1ca69aa86fa23e61e88d88`, which already contained the presentation corrections; the older review referenced `02bd7903f4c21a61f60e36e9c43d90da3647695d`. The worktree was clean at resumption. This review performed no commit, push, fetch, reset, deployment, Selcom activation, operational database access or operational credential access. Only this report and the recovery verification record were written.
 
-## Responsive browser and security results
+**Accepted core completion remains approximately 68% until owner acceptance.** With all final R2.5 technical requirements now passing, the recommended revised planning estimate is **approximately 70%**, subject to owner approval. This two-point increase is engineering judgment for the verified fictional settlement/withdrawal integration and corrected presentation; no weighted denominator has been agreed. It does not measure operational activation or production readiness. Operational services and Selcom remain disabled.
 
-Owned isolated Chrome 158.0.8127.108 used a fresh temporary profile and ephemeral loopback CDP. Wallet, transaction history, transaction detail and Chief financial oversight each loaded at 390×844, 768×1024 and 1440×1000: **12/12 automated viewport checks passed, exit 0**. All twelve original full-page screenshots were visually inspected. Evidence: `r25-browser-1796404392645/qa.json` and its PNGs; `r25-owner-review-browser.log`.
-
-Stylesheets loaded, no broken images or document-level horizontal overflow were detected, visible form controls had labels, keyboard focus reached interactive controls, and the synthetic identity sentinel was absent. A supplementary in-memory extension of the harness recorded twelve Tab steps per page/viewport, financial navigation targets and Space-operated mobile menu opening: **12/12 passed, exit 0**. Evidence: `r25-browser-1796404548501/qa.json`, `r25-owner-review-browser-keyboard.log`. No application or harness source file was edited for this supplementary run. This is bounded keyboard coverage, not a screen-reader or full accessibility certification.
-
-Missing, null and foreign login Origins each returned 403. CSRF, forged signatures, capability expiry/revocation, tenant isolation, signed payload binding, command replay denial, independent reconciliation, overspend prevention and callback non-finality passed. Destinations render masked. Operational API/webhook/withdrawal routes and financial bindings remained disabled. Health confirms ordinary `cli-server`, not console/testing, with the accepted schema ready and operational finance denied.
-
-## Remaining acceptance findings
-
-1. **Transaction detail does not reflect R2.5 settlement evidence.** After wallet and Chief views show TZS 12,500 settled, detail still displays `settlement status: unproven` and `withdrawable tzs: 0`. `MerchantWallet::present()` hard-codes these older values, and the staging detail controller uses that presentation. This is a user-visible inconsistency; the ledger conservation checks still pass. Do not infer a ledger failure or change the ledger to repair the display.
-2. Transaction history uses cramped, minimally styled columns; desktop headings run together and mobile columns require local horizontal scrolling. Detail exposes raw timestamp units and implementation-oriented field names. These presentation limitations remain for owner review.
-3. The automated browser PASS covers its stated assertions. It does not override these visual/semantic findings or establish complete link-activation, screen-reader or production acceptance.
-
-**FINAL PASS is withheld.** Verification and evidence recovery are complete; full R2.5 acceptance remains open for the detail presentation inconsistency and owner review. Accepted overall XLipa core completion remains **68%**; no percentage increase is asserted while acceptance is open.
-
-## Boundary and provenance
-
-Starting and ending source HEAD is `02bd7903f4c21a61f60e36e9c43d90da3647695d`; the older checkpoint recorded `a7b05394078d935777144a4daba991625bd830c7`. The existing intervening commit was present before this resumed verification. No commits, pushes, fetches, resets, deployments, Selcom activation, operational database access or operational credential access were performed. No protected contract, schema, dependency or application source changes were made. Approved `staging.ps1` and `verify-isolated.ps1` SHA-256 values remain unchanged. All prior diagnostic, quarantined and accepted evidence remains retained. Stop for owner review.
+**R2.5 technical acceptance: PASS. COMPLETE AND STOP FOR OWNER REVIEW.**

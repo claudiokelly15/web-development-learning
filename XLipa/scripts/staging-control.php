@@ -12,6 +12,9 @@ use App\Models\User;
 use App\Staging\FinancialProvisioner;
 use App\Staging\FinancialSchema;
 use App\Staging\StagingCommandState;
+use App\Staging\StagingDeveloperCustodian;
+use App\Staging\StagingFinancialAuthority;
+use App\Staging\StagingFundsAuthority;
 use App\Staging\StagingIdentity as Identity;
 use App\Staging\StagingRuntime;
 use App\Staging\StagingWorkflowAuthority;
@@ -82,8 +85,8 @@ try {
             'generation' => $id, 'store' => bin2hex(random_bytes(16)), 'root' => $root,
             'origin' => Identity::ORIGIN, 'profile' => 'foundation', 'release' => Identity::release(),
             'issued' => time(), 'expires' => time() + 28800, 'headers' => $headers,
-            'financial_program' => in_array($argv[2] ?? 'foundation', ['payments', 'funds'], true) ? \App\Staging\StagingFinancialAuthority::VERSION : null,
-            'funds_program' => ($argv[2] ?? '') === 'funds' ? \App\Staging\StagingFundsAuthority::VERSION : null];
+            'financial_program' => in_array($argv[2] ?? 'foundation', ['payments', 'funds'], true) ? StagingFinancialAuthority::VERSION : null,
+            'funds_program' => ($argv[2] ?? '') === 'funds' ? StagingFundsAuthority::VERSION : null];
         $app = StagingRuntime::application($context);
         $selection = Identity::read(str_replace('\\', '/', realpath(__DIR__.'/../backend/database/activation/b32c/selection-manifest.json')));
         foreach ([array_slice(array_keys($selection['foundation']), 0, 3), array_slice(array_keys($selection['foundation']), 3)] as $chunk) {
@@ -148,6 +151,10 @@ try {
     }
     $context = Identity::load($id);
     $root = $context['root'];
+    if (str_starts_with($operation, 'developer-')) {
+        echo Identity::encode(StagingDeveloperCustodian::handle($operation, $context, array_slice($argv, 3))).PHP_EOL;
+        exit(0);
+    }
     if ($operation === 'revoke') {
         $capability = $argv[3] ?? '';
         Identity::check((bool) preg_match('/^[a-f0-9]{32}$/D', $capability));

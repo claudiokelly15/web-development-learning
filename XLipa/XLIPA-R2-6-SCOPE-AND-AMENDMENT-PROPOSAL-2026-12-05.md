@@ -1,0 +1,115 @@
+# XLipa R2.6 developer products scope and amendment proposal
+
+5 December 2026 · Africa/Nairobi
+
+**ASSESSMENT COMPLETE. IMPLEMENTATION NOT STARTED. STOP FOR OWNER REVIEW.**
+
+The owner formally accepts R2.5 as FINAL PASS within verified fictional staging: 1,498 comprehensive tests, 23,588 assertions, no failures, errors, skips or exclusions; protected, ordinary HTTP, responsive browser, financial conservation and restart verification PASS. The accepted overall core completion estimate is approximately **70%**, an increase of two percentage points. These are owner-accepted results, not new test runs from this assessment.
+
+R2.6 proposes ordinary Laravel HTTP integration of existing P9 developer services within independently admitted disposable fictional staging. It preserves accepted R2.1–R2.5 behavior, financial restrictions and UI. Owner approval of this scope and its narrow amendments is required before coding.
+
+## Existing implementation and remaining work
+
+| Product | Existing implementation | Exact remaining HTTP integration |
+| --- | --- | --- |
+| Merchant credentials | `MerchantDeveloperTools::issue/revoke/overview`; random 256-bit secrets, SHA-256 token digest, last-four metadata, maximum 90-day expiry, atomic rotation, idempotent revocation and current owner authority | Independently admitted owner routes and working forms; strict typed input conversion; secure one-time response; redacted subsequent views; management throttles and audit metadata without secrets |
+| Scoped API | `MerchantDeveloperTools::api/history/createLink/payment`; three scopes, merchant binding, authority revalidation, 120 requests per credential per minute, reserved mutation checks, authentication/session restoration | Dedicated staging API middleware and routes; independently signed staging admission in addition to bearer authentication; no browser session authentication; generic errors, headers, input limits and HTTP status handling outside the test harness |
+| Payment Links and Checkout | P9 delegates to `PaymentLinkService`; R2.4 already admits fixed TZS links and guest checkout | API-created links must use the same store and existing checkout; separately admitted customer capability handoff for persisted links; prove end-to-end API creation, checkout and payment-state read without adding payment execution API endpoints |
+| Webhooks | `MerchantWebhooks`; encrypted endpoint secrets, confirmation-derived outbox, exact-body HMAC, bounded delivery claims/retries, receiver deduplication; `FictionalWebhookTransport` records in memory | Owner configuration/status pages, synthetic custody key provisioning, fixture-only DNS resolution, independently admitted sweep and fictional attempt commands, durable redacted diagnostics and restart evidence; no external delivery |
+| QR and Pay Button | P9 associations/local SVG/plain escaped anchors; R2.4 already permits widget creation/resolution and fictional checkout URL generation | Integrate existing widget routes with developer navigation and lists; preserve dynamic/reusable behavior; replace harness-only route references; no replacement widget engine or new public widget capability |
+| Documentation and settings | `merchants/developers.blade.php`, P9 integration guide and read-only isolated screens | Staging-aware route names, supported scopes/errors/examples, credential and webhook controls, signing/replay guidance and accurate limitations; retain isolated guide examples for their original harness |
+
+Ordinary `routes/web.php` contains no P9 API or credential/webhook management endpoints. `MerchantDeveloperHttpHarness` is explicitly test-only and must remain so. It is a contract reference, not a production route provider.
+
+`financial-schema-v1.json` already includes the complete P9 tables and triggers: `api_credentials`, `api_rate_windows`, `checkout_widgets`, `merchant_webhook_endpoints`, `merchant_webhook_events`, `merchant_webhook_deliveries`, `merchant_webhook_attempts`, and `merchant_webhook_receipts`. `FinancialSchema` verifies the exact catalogue and provisioning identity. **No migration, new developer database, schema version or accepted schema hash change is required.** Do not import the memory-only `DeveloperStoreFixture` into HTTP staging.
+
+## Proposed HTTP contract
+
+All new routes register only when a verified, separately enabled R2.6 staging program is present. Their base origin remains the fixed `StagingIdentity::ORIGIN`, currently `http://127.0.0.2:18762`. This is a fictional loopback origin, not operational HTTPS hosting. Unsupported methods and paths deny without side effects.
+
+| Method and proposed path | Authority and behavior |
+| --- | --- |
+| GET `/merchants/{merchant}/developer-products/{tab}` | Owner session, verified account, current membership/approval/evidence and independent staging admission. Tabs exactly `api`, `credentials`, `qr`, `buttons`, `webhooks`, `docs`; redacted reads |
+| POST `/merchants/{merchant}/developer-products/credentials` | Owner, CSRF, same-origin and one-use signed command; `scopes`, `expires_at`, optional `rotate` only; issue or atomically rotate |
+| POST `/merchants/{merchant}/developer-products/credentials/{id}/revoke` | Same management controls; no extra claims; idempotent service revocation |
+| POST `/merchants/{merchant}/developer-products/webhooks` | Same management controls; `url` only; existing destination validator and five-endpoint total bound |
+| POST `/merchants/{merchant}/developer-products/webhooks/{id}/disable` | Same management controls; disable existing same-merchant endpoint |
+| GET `/fictional-api/v1/merchants/{merchant}/links` | Independent API staging admission plus bearer `links:read`; existing latest 100 links and latest 100 attempts |
+| POST `/fictional-api/v1/merchants/{merchant}/links` | Independent API staging admission plus bearer `links:write`; JSON fixed-amount link creation with `Idempotency-Key` |
+| GET `/fictional-api/v1/merchants/{merchant}/payments/{reference}` | Independent API staging admission plus bearer `payments:read`; existing P4 state only |
+| GET `/admin/developer-products/{merchant}` | Independent Chief staging admission and current `viewChiefWorkspace` gate; redacted read-only governance |
+
+Merchant identifiers retain ULID constraints; credential, endpoint and payment identifiers retain UUID constraints. Existing R2.4 `/payment-products/links/{link}/widgets`, `/payment-products/widgets/{widget}` and `/fictional-checkout/{token}` routes remain the widget/checkout destinations. Developer forms link to or submit through those admitted routes rather than adding another checkout implementation.
+
+The API preserves P9's three capabilities exactly. No direct checkout charge, payment creation/query, settlement, wallet credit, withdrawal, credential administration, webhook administration, refund, subscription, arbitrary event, bulk export or manual replay API is added. “Checkout API integration” means fixed-link creation and payment-state reads with the accepted browser checkout journey.
+
+API requests reject query parameters and `Origin`, accept credentials only in `Authorization: Bearer`, grant no CORS, and ignore cookie identity as authority. Mutation bodies require JSON, a 4,096-byte maximum, known fields and exact integer TZS values from 1 through 1,000,000,000,000. Preserve existing description/expiry/idempotency validation and private/no-store responses. Retain P9's v1/data envelope and generic errors, including 401, 403, 404, 409, 415, 422, 429 and uncertain/unavailable handling. Do not redirect API errors to login or expose traces.
+
+Browser management converts validated decimal form timestamps to bounded integers before calling the service; the harness's `is_int` requirement alone is insufficient for ordinary HTML form strings. Reject duplicate/unknown scopes and extra claims. Add named bounded management throttles, proposed at 10 mutations per owner/merchant per minute, while retaining the existing credential quota. Document these distinct limits.
+
+## Narrow amendment proposal
+
+Approval requested is limited to the following changes. Frozen activation contracts, manifests, migrations, isolation bootstrap, historical pins and default-deny payment admission classes remain unchanged.
+
+| File or area | Proposed amendment and invariant |
+| --- | --- |
+| `app/Actions/Payments/MerchantDeveloperTools.php` | Add a temporary, request-local developer admission scope for the listed management/API operations, restored in `finally`. Keep the CLI synthetic test branch and existing R2.4 widget scope. Every admitted call validates the exact action, merchant, runtime and store; a boolean environment switch alone never admits execution. Preserve credential format/hashing, authority snapshots, rotation, quota and inside-transaction revocation/expiry checks |
+| `app/Actions/Payments/PaymentLinkService.php` | Extend only its outer `isolated()` gate to recognize independently verified R2.6 API link creation. A dedicated `PaymentLinkAdmission` subclass allows only that operation; no R2.6 guest initiate, disable, consumption or ledger privilege. Existing R2.4 guard/admissions remain valid |
+| `app/Actions/Payments/FictionalWebhookTransport.php` | Add a narrow R2.6 fictional-attempt admission branch, preserving the isolated CLI branch. Retain a recorder-only implementation with no socket/HTTP client. Permit a supplied staging recorder to persist redacted attempt diagnostics; never persist plaintext secrets, Authorization headers or signatures as general logs |
+| `app/Staging/StagingBoundary.php` | Admit only the enumerated developer/API/Chief method-path combinations under the new verified program. Exempt only the three exact API routes from the browser write-Origin requirement, requiring their separate signed API admission and no Origin instead. All browser mutation Origin and CSRF requirements remain |
+| `app/Staging/StagingCapability.php` | Add the explicit R2.6 action allowlist to its existing signed issuer/runtime/release/generation/store, expiry, revocation and command-consumption checks. Preserve all earlier actions and replay behavior |
+| `app/Staging/StagingServiceProvider.php` | Register a dedicated staging developer provider only under the new program. Preserve HTTP egress denial and accepted workflow/payment/funds providers. No default operational container binding |
+| `scripts/staging-control.php` | Add separately enabled developer program issuance, exact action/resource commands, synthetic custody/DNS fixtures and persisted-link customer handoff. Preserve existing profile behavior, path/ACL ownership, signed release identity and retirement. Never print secrets to public diagnostic output |
+
+Suggested new staging components are `StagingDeveloperAuthority`, `StagingDeveloperMiddleware`, `StagingDeveloperServices`, `StagingDeveloperController`, `StagingDeveloperServiceProvider`, `StagingDeveloperPaymentAdmission`, and `StagingDeveloperLinkAdmission`, plus focused tests. Exact names may follow sibling conventions; responsibilities above are fixed.
+
+The developer payment admission allows only the existing accounting/read authority needed by P9. It denies provider execution, provider events and query operations. The link admission permits only API link creation. Reuse `PaymentEngine`, `PaymentStore` and their transaction/unknown-outcome protections unchanged. Chief governance must use its separate Chief authority and a redacted read path; it must not impersonate a merchant owner to pass accounting authorization.
+
+`MerchantWebhooks` business logic, `CheckoutQr`, `FinancialSchema`, its JSON definition, ledger/funds services, `PaymentEngine` and `PaymentStore` need no proposed edits. Webhooks inherit the narrow tools guard and injected dependencies. This is an amendment to accepted staging/service execution boundaries; it does not authorize changing protected contracts.
+
+Keep `scripts/staging.ps1` and `scripts/verify-isolated.ps1` hash-identical. Enable the developer subprogram through a narrowly added custodian operation within an owned compatible payments/funds generation rather than expanding the launcher's profile list. If implementation proves any additional file or protected-contract change necessary, stop and submit that exact change for separate approval.
+
+## Admission and transaction design requirements
+
+Use distinct R2.6 actions for developer reads, credential issue/revoke, webhook register/disable, API links read/create, API payment read, webhook sweep/fictional attempt and Chief governance. Bind mutations to HTTP method, exact resource, merchant, actor/credential identity, raw payload digest, idempotency key where applicable, command id and signed runtime/release/generation/store identity. Reject tampered, expired, revoked, wrong-resource or replayed admission before work.
+
+P9 API authentication temporarily sets the issuing owner and auth-version session for existing authority checks, then restores prior state in `finally`. Preserve that behavior within a request-local synthetic context: no persisted owner login, session cookie issuance or reuse of an inbound browser session as API authority. Revalidate current account, membership epoch, approval/submission evidence and credential status. A valid bearer alone does not replace independently signed fictional staging admission.
+
+Do not wrap `MerchantDeveloperTools::api()` inside `StagingFinancialServices::run()`: both install a guard on the same `PaymentStore`, whose `guarded()` deliberately rejects nesting. Use a dedicated request-local factory and R2.6 admission checks. P9 retains its credential guard on its actual writer; its payment/link admission adapters revalidate the staging authority before and after reserved work. Owner management uses a single combined staging transaction guard. Do not relax nested-guard rejection to accommodate the adapter.
+
+Separate one-use staging command consumption from merchant business idempotency. An identical link retry uses fresh independent staging admission with the same merchant idempotency key and returns the original link; conflicting fields return 409. It must not become a second provider dispatch. Preserve quarantine on uncertain commit or interrupted dispatch; status inspection requires separate admitted reads. Never automatically replay secret issuance, rotation or webhook registration after an uncertain response. A lost one-time secret requires owner review and an explicitly authorized revoke/replace action.
+
+An API-created link does not itself mint public payment authority. The custodian must validate the committed same-merchant link and current owner/evidence, then issue the existing separately admitted customer checkout bundle. No token or caller-supplied amount can bypass that step. Test direct-link and widget access against the same dynamic reservation.
+
+## Fictional webhook custody and delivery
+
+Provision one stable synthetic 32-byte custody key per owned generation, separately from APP_KEY, mock provider, settlement/payout and capability signing keys. Keep it in the existing ACL-protected custodian area, accessible only after identity/path validation. Restart reuses that generation's key; a different generation or missing/wrong key fails closed. Endpoint secrets remain encrypted, random and shown once. Rotation remains register replacement plus disable predecessor, subject to the existing five-endpoint total cap; do not add in-place rotation or delete historical endpoints.
+
+Inject a deterministic synthetic DNS map; do not call real DNS or connect to destinations. Use synthetic destination names with simulated public IPv4 answers for validator exercises. Preserve rejection of private/reserved/CGNAT/mixed answers, IPv6, IP literals, credentials, query/fragment and nondefault ports. Revalidate before every fictional attempt and record the validated pinned address. Simulate DNS rebinding without network activity.
+
+Sweep only existing `payment_confirmations` through `MerchantWebhooks::enqueue`. A confirmation produces one immutable `payment.confirmed` event, with deliveries only for endpoints enabled when it is created. No automatic historical backfill. Signed body bytes, event identity and existing durable outbox/attempt rows remain authoritative. Receiver verification stays an executable isolated example, not a newly exposed receiver endpoint.
+
+Use explicitly admitted custodian sweep/attempt operations, not a merchant dispatch button, public replay route, scheduler or external worker. Attempt status is a simulated response from the recorder. Preserve maximum three attempts, 2/4-second retry delays, 60-second leases, 2xx success, disabled-endpoint suppression and exhausted review. Durable diagnostics must clearly label simulated delivery; restart must not silently invent an acknowledgment after a lost response. Receiver deduplication covers lost acknowledgments using signed event id and body digest, with receipt/business work in one transaction.
+
+Outgoing HMAC is `v1=HMAC-SHA256(secret, timestamp + "." + exact_raw_body)`, with Unix-second timestamps and the existing 300-second verification tolerance. P9 API requests use bearer authentication, not merchant HMAC request signing. Independent staging commands are separately signed. Preserve all three boundaries; adding a new merchant request-signing protocol requires its own scope approval. Confirmation webhooks never establish settlement or authorize wallet credit/withdrawal.
+
+## Required acceptance evidence
+
+1. **Boundary and route tests:** new routes absent from ordinary operational boot and disabled staging profiles; exact methods/path constraints; denied missing/wrong/revoked/expired admission, runtime/store/generation substitution, forged body/idempotency binding and command replay. Browser CSRF/Origin remain mandatory; API Origin/query/cookie-only credentials reject. Egress blockers remain active and no real DNS is used.
+2. **Credential HTTP lifecycle:** real owner forms and JSON issue, scope/expiry bounds, hash-only persistence, one-time display, atomic rotation rollback and revocation; no secret in HTML history, redirects, sessions, validation flash, exception output, logs, screenshots or Chief views. Test lost-response handling, cross-tenant identifiers and current account/auth/email/membership/approval/evidence invalidation.
+3. **API behavior:** real Laravel HTTP bearer calls for all three routes/scopes; insufficient scope and cross-merchant rejection; malformed headers/JSON/oversized input/unknown fields; integer TZS bounds; no CORS and generic private errors. Verify 120 accepted requests then 429, window reset and durable quota across restart. Revoke/expire between initial authentication and reserved mutation and prove rollback. Verify authentication/session restoration after success and each failure path, and no owner login cookie is persisted.
+4. **Checkout integration:** API creates one fixed link; fresh staging admission plus identical merchant key returns it, changed input conflicts, rotation retains merchant idempotency. Separately admitted guest checkout uses the stored amount/merchant/description; no request override. Verify disable/expiry, same-customer nonce retry, independent reusable sessions, global dynamic single-attempt reservation via direct URL and widgets, and no duplicate dispatch. Confirmation, accounting and settlement retain R2.4/R2.5 distinctions and pooled wallet balances.
+5. **Webhook configuration and custody:** owner-only register/disable, exact claims, five-endpoint cap, one-time encrypted secrets, independent custody and wrong/missing-key denial. Verify durable outbox event/delivery uniqueness, no automatic backfill, tenant constraints, disabled predecessor behavior and no secret in governance or diagnostics.
+6. **Signing, SSRF and recovery:** exact raw-body HMAC reference checks, stale/future timestamp rejection, event/header mismatch and altered-body rejection. Identical duplicate does no work; conflicting replay rejects; business failure rolls receipt back. Simulate destination attacks and changed DNS on every attempt, redirects/non-2xx, bounded retries, simultaneous lease claim, process interruption after claim/recording/before acknowledgment and restart. Prove zero sockets/external HTTP and zero financial posting from webhooks.
+7. **Ordinary HTTP and browser:** exercise actual staging middleware/controllers through the local Laravel server, not only harness routes or static exports. Cover owner, unrelated merchant, Staff, Chief and guest; credential forms with safe synthetic secret handling, settings/status pages, API-created checkout, local QR and escaped button markup. Inspect desktop/tablet/mobile layouts, keyboard order, labels, focus and narrow-screen scrolling while preserving approved navigation and visual design. Do not claim screen-reader certification.
+8. **Preservation:** run focused P9 and new R2.6 tests, R2.1–R2.5 regressions including financial conservation/restart, the unchanged protected verifier and the full configured comprehensive suite with owned export destination, zero skips/exclusions. Retain exact counts, logs/XML, HTTP results, browser captures and source hashes; do not add overlapping suite totals. Compare only authorized source/evidence paths; never hash or open operational databases, environment files or credentials. Preserve all historical evidence, including security-boundary acknowledgments and unresolved Git provenance attribution.
+
+Implementation acceptance requires every applicable check above to pass. No R2.6 test total or completion increase is claimed in this assessment.
+
+## Assessment integrity and owner decision
+
+Assessment source HEAD: `bd1eca8f099099b5de1ca69aa86fa23e61e88d88`. At assessment start, `XLIPA-R2-5-FINAL-ACCEPTANCE-2026-12-04.md` already had an uncommitted change; it was read and preserved. This assessment writes only this new proposal. The earlier R2.5 report remains historical; the owner's directive above records its subsequent formal acceptance.
+
+Sources reviewed include `backend/AGENTS.md`, ordinary routes/bootstrap, P9 services/harness/fixture/tests, accepted financial schema, staging authority/admission/factory/controller/boundary/capability code, custodian/launcher/verifier source, and P9/R2.4 milestone reports. No application boot, Artisan command, test execution, database access, credential access, server lifecycle operation, real DNS/webhook/payment execution, commit, push, fetch, reset or deployment was performed. No existing evidence was rewritten. Missing `.ai/rules` directories were checked; no additional rules were found there.
+
+**Owner decision requested:** approve the fictional R2.6 HTTP scope, enumerated service/staging guard amendments, dedicated adapters and acceptance requirements. Protected contracts remain outside that approval. External webhook transport, real Selcom, operational services, XLipa Store and unrelated redesign remain excluded. R2.6 coding has not begun. **STOP FOR OWNER REVIEW.**

@@ -4,6 +4,7 @@ namespace App\Actions\Payments;
 
 use App\Models\Merchant;
 use App\Models\User;
+use App\Staging\StagingDeveloperAuthority;
 use App\Staging\StagingFinancialAuthority;
 use Closure;
 use Illuminate\Support\Str;
@@ -38,7 +39,7 @@ final class PaymentLinkService
                 [$id, $token, $merchant, $authority['actor_id'], $authority['auth_version'], $authority['membership_id'], $authority['authority_version'], $authority['application_id'], $amount, $currency, $description, Merchant::query()->findOrFail($merchant)->business_name, $request, 'active', $time, $expires]);
 
             return $this->safeLink($store->rows('SELECT * FROM payment_links WHERE id=?', [$id])[0]);
-        });
+        }, true);
     }
 
     public function disable(User $actor, string $merchant, string $id): array
@@ -134,9 +135,9 @@ final class PaymentLinkService
             : $this->ledger->post($actor, $merchant, $source['id'], $source['payment_reference'], $source['amount_tzs'], $source['currency']);
     }
 
-    private function manage(User $actor, string $merchant, Closure $work): array
+    private function manage(User $actor, string $merchant, Closure $work, bool $developerCreate = false): array
     {
-        $this->isolated();
+        $this->isolated($developerCreate);
         abort_unless($this->admission->authorized($actor->id, $merchant), 503);
 
         return $this->payments->accountingTransaction($actor, $merchant, function (PaymentStore $store, array $authority) use ($actor, $merchant, $work): array {
@@ -175,8 +176,8 @@ final class PaymentLinkService
         return $time;
     }
 
-    private function isolated(): void
+    private function isolated(bool $developerCreate = false): void
     {
-        abort_unless((PHP_SAPI === 'cli' && getenv('XLIPA_SYNTHETIC_ONLY') === '1' && app()->environment('testing')) || StagingFinancialAuthority::allows(StagingFinancialAuthority::ACTIONS), 503);
+        abort_unless((PHP_SAPI === 'cli' && getenv('XLIPA_SYNTHETIC_ONLY') === '1' && app()->environment('testing')) || StagingFinancialAuthority::allows(StagingFinancialAuthority::ACTIONS) || ($developerCreate && StagingDeveloperAuthority::allows(['r26.api.links.create'])), 503);
     }
 }

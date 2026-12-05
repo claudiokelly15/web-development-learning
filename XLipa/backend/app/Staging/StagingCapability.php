@@ -18,7 +18,7 @@ final class StagingCapability
             StagingIdentity::check($c[$key] === $this->context[$key]);
         }
         StagingIdentity::check($c['store'] === $this->context['store']);
-        StagingIdentity::check(in_array($action, ['dashboard.read', 'admin.chief.read', 'admin.staff.read', 'foundation.probe', ...self::WORKFLOW_ACTIONS, ...StagingFinancialAuthority::ACTIONS, ...StagingFundsAuthority::ACTIONS], true));
+        StagingIdentity::check(in_array($action, ['dashboard.read', 'admin.chief.read', 'admin.staff.read', 'foundation.probe', ...self::WORKFLOW_ACTIONS, ...StagingFinancialAuthority::ACTIONS, ...StagingFundsAuthority::ACTIONS, ...StagingDeveloperAuthority::ACTIONS], true));
         StagingIdentity::check($c['actor'] === $actor && $c['merchant'] === $merchant && $c['action'] === $action && $c['resource'] === $resource && $c['version'] === $version);
         StagingIdentity::check($c['issued'] <= time() && $c['expires'] > time() && $c['expires'] <= $this->context['expires']);
         StagingIdentity::check(($c['command'] ?? null) === $command);
