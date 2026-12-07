@@ -1,5 +1,7 @@
 [CmdletBinding()]
-param()
+param(
+    [ValidatePattern('^r26-[a-z0-9-]+\.json$')][string]$EvidenceFile = 'r26-process-restart.json'
+)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $r26Anchor = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '.staging'))
@@ -41,6 +43,6 @@ try {
         } catch { }
     }
     if (!$r26Ready) { throw 'Owned restart health failed; retain process and evidence for inspection.' }
-    @{runtime=$r26State.runtime;oldPid=$r26OldPid;newPid=$r26New.Id;sameGeneration=$true;health=$r26Health} | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $PSScriptRoot '../.recovery/r26-process-restart.json')
+    @{runtime=$r26State.runtime;oldPid=$r26OldPid;newPid=$r26New.Id;sameGeneration=$true;health=$r26Health} | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $PSScriptRoot "../.recovery/$EvidenceFile")
     Write-Output 'Owned fictional developer generation restarted with egress disabled.'
 } finally { $env:XLIPA_STAGING_RUN = $r26PreviousRun }
