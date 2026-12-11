@@ -28,6 +28,9 @@ final class StagingServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if (StagingP10Authority::enabled($this->app->make('staging.context'))) {
+            $this->app->register(StagingP10ServiceProvider::class);
+        }
         if (StagingDeveloperAuthority::enabled($this->app->make('staging.context'))) {
             $this->app->register(StagingDeveloperServiceProvider::class);
         }

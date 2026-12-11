@@ -80,6 +80,29 @@ class FunctionalMerchantDeveloperTest extends TestCase
         return $this->tools->createLink($owner, $merchant, ['amount_tzs' => 12500, 'currency' => 'TZS', 'description' => 'P9 fictional order', 'expires_at' => $expires], $key);
     }
 
+    public function test_isolated_read_failure_after_admission_retains_quota_and_restores_session(): void
+    {
+        [$owner, $merchant] = $this->ready();
+        $credential = $this->tools->issue($owner, $merchant->id, ['links:read'], $this->tools->now() + 60000);
+        $beforeSession = session()->all();
+        $beforeUser = auth()->id();
+        $beforeLedger = $this->paymentPdo->query('SELECT * FROM ledger_postings')->fetchAll();
+        try {
+            $this->tools->api($credential['token'], $merchant->id, 'links:read', function (): never {
+                throw new \RuntimeException('Synthetic post-admission read failure');
+            });
+            $this->fail('Injected failure must propagate');
+        } catch (\RuntimeException $error) {
+            $this->assertSame('Synthetic post-admission read failure', $error->getMessage());
+        }
+        $this->assertSame(1, (int) $this->paymentPdo->query('SELECT count FROM api_rate_windows')->fetchColumn());
+        $this->assertSame($beforeSession, session()->all());
+        $this->assertSame($beforeUser, auth()->id());
+        $this->assertSame($beforeLedger, $this->paymentPdo->query('SELECT * FROM ledger_postings')->fetchAll());
+        $this->assertSame([], $this->tools->api($credential['token'], $merchant->id, 'links:read', fn ($actor): array => $this->tools->history($actor, $merchant->id))['links']);
+        $this->assertSame(2, (int) $this->paymentPdo->query('SELECT count FROM api_rate_windows')->fetchColumn());
+    }
+
     public function test_bearer_api_scopes_tenant_isolation_idempotency_and_session_restoration(): void
     {
         [$owner, $merchant] = $this->ready();

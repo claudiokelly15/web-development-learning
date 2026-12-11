@@ -366,4 +366,80 @@ class P10NotificationsReportsTest extends TestCase
             }
         }
     }
+
+    public function test_ordinary_routes_fail_closed_without_explicit_services(): void
+    {
+        [$owner, $merchant] = $this->eligible();
+        $this->assertFalse(app()->bound(MerchantFinancialReports::class));
+        $this->assertFalse(app()->bound(MerchantNotificationService::class));
+        $base = '/merchants/'.$merchant->id;
+        foreach (['/reports', '/reports/export/csv', '/reports/export/pdf', '/reports/export/xlsx', '/notifications', '/documents/payment/'.Str::uuid(), '/documents/settlement/'.Str::uuid(), '/notifications/'.Str::uuid().'/document'] as $path) {
+            $this->getJson($base.$path)->assertServiceUnavailable();
+        }
+        $this->postJson($base.'/notifications/preferences', ['_token' => session()->token(), 'mode' => 'off'])->assertServiceUnavailable();
+        $this->assertSame(0, (int) $this->paymentPdo->query('SELECT count(*) FROM payment_intents')->fetchColumn());
+    }
+
+    public function test_report_only_analytics_never_attests_or_captures_without_evidence(): void
+    {
+        [$owner, $merchant] = $this->ready();
+        $analytics = new MerchantAnalytics($this->ledger, null);
+        $before = $this->paymentPdo->query('SELECT * FROM analytics_methods')->fetchAll();
+        $this->denied(503, fn () => $analytics->attest($owner, $merchant->id, '{}', 'forged', $this->paymentAdmission->time));
+        $this->denied(503, fn () => $analytics->capture($owner, $merchant->id, (string) Str::uuid(), [], $this->paymentAdmission->time));
+        $this->assertSame($before, $this->paymentPdo->query('SELECT * FROM analytics_methods')->fetchAll());
+        $this->assertSame(0, $analytics->report($owner, $merchant->id, [], $this->paymentAdmission->time)['count']);
+        $this->assertSame([], $this->transport->calls);
+        [$reference, $confirmation] = $this->confirm($owner, $merchant);
+        $this->assertSame(1, $analytics->report($owner, $merchant->id, [], $this->paymentAdmission->time)['count']);
+        $evidence = new AnalyticsEvidence(str_repeat('A', 32));
+        $body = json_encode(['event_id' => (string) Str::uuid(), 'merchant_id' => $merchant->id, 'payment_reference' => $reference, 'confirmation_id' => $confirmation, 'amount_tzs' => 12500, 'currency' => 'TZS', 'method' => 'synthetic_mpesa', 'occurred_at' => $this->paymentAdmission->time], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $verifiedAnalytics = new MerchantAnalytics($this->ledger, $evidence);
+        $verifiedAnalytics->attest($owner, $merchant->id, $body, $evidence->signature($body), $this->paymentAdmission->time);
+        $this->denied(503, fn () => $analytics->report($owner, $merchant->id, [], $this->paymentAdmission->time));
+        $this->assertSame(1, $verifiedAnalytics->report($owner, $merchant->id, [], $this->paymentAdmission->time)['count']);
+    }
+
+    public function test_every_document_and_preference_route_denies_another_tenant_without_durable_effects(): void
+    {
+        [$owner, $merchant] = $this->ready();
+        [, $confirmation] = $this->confirm($owner, $merchant);
+        $this->notifications->sweep($owner, $merchant->id);
+        $before = [];
+        foreach (['p10_preferences', 'p10_documents', 'p10_downloads', 'p10_events', 'p10_deliveries', 'ledger_postings'] as $table) {
+            $before[$table] = $this->paymentPdo->query('SELECT * FROM '.$table)->fetchAll();
+        }
+        $this->signIn(User::factory()->create());
+        $base = '/merchants/'.$merchant->id;
+        foreach (['/reports', '/reports/export/csv', '/reports/export/pdf', '/reports/export/xlsx', '/notifications', '/documents/payment/'.$confirmation, '/documents/settlement/'.Str::uuid(), '/notifications/'.Str::uuid().'/document'] as $path) {
+            $this->getJson($base.$path)->assertNotFound();
+        }
+        $this->postJson($base.'/notifications/preferences', ['_token' => session()->token(), 'mode' => 'off'])->assertNotFound();
+        foreach ($before as $table => $rows) {
+            $this->assertSame($rows, $this->paymentPdo->query('SELECT * FROM '.$table)->fetchAll(), $table);
+        }
+        $this->assertSame([], $this->transport->calls);
+    }
+
+    public function test_preference_csrf_and_document_provenance_hold_on_ordinary_http_routes(): void
+    {
+        [$owner, $merchant] = $this->ready();
+        $base = '/merchants/'.$merchant->id;
+        $this->postJson($base.'/notifications/preferences', ['mode' => 'off'])->assertStatus(419);
+        $this->assertSame('individual', $this->notifications->preferences($owner, $merchant->id)['mode']);
+        $this->postJson($base.'/notifications/preferences', ['_token' => session()->token(), 'mode' => 'daily', 'merchant_id' => 'forged'])->assertUnprocessable();
+        $pending = $this->createPayment($merchant)->assertOk()->json('reference');
+        $this->getJson($base.'/documents/payment/'.$pending)->assertNotFound();
+        $this->assertSame(0, (int) $this->paymentPdo->query('SELECT count(*) FROM p10_documents')->fetchColumn());
+        $this->receiveEvent($this->event($pending))->assertOk();
+        $confirmation = $this->paymentPdo->query('SELECT id FROM payment_confirmations')->fetchColumn();
+        $first = $this->get($base.'/documents/payment/'.$confirmation)->assertOk()
+            ->assertHeader('cache-control', 'no-store, private')->assertHeader('x-content-type-options', 'nosniff')
+            ->assertHeader('content-security-policy', "default-src 'none'; sandbox")->getContent();
+        $this->assertSame($first, $this->get($base.'/documents/payment/'.$confirmation)->assertOk()->getContent());
+        $this->getJson($base.'/documents/settlement/'.$confirmation)->assertNotFound();
+        $this->assertSame(1, (int) $this->paymentPdo->query('SELECT count(*) FROM p10_documents')->fetchColumn());
+        $this->assertSame(2, (int) $this->paymentPdo->query('SELECT count(*) FROM p10_downloads')->fetchColumn());
+        $this->assertSame([], $this->transport->calls);
+    }
 }

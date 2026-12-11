@@ -18,6 +18,13 @@ use App\Actions\Payments\PaymentEngine;
 use App\Actions\Payments\PaymentLinkService;
 use App\Actions\Payments\PaymentStore;
 use App\Staging\FinancialSchema;
+use App\Staging\StagingDeveloperAuthority;
+use App\Staging\StagingFinancialAuthority;
+use App\Staging\StagingFundsAuthority;
+use App\Staging\StagingIdentity;
+use App\Staging\StagingP10Authority;
+use App\Staging\WorkflowProvisioner;
+use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use PDO;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -32,6 +39,127 @@ class StagingFinancialCompatibilityTest extends TestCase
     use MockPaymentJourney;
 
     private array $schemaContext;
+
+    /** Reverse only the approved diff, then authenticate the historical body before executing the differential fixture. */
+    private function historicalBoundary(): object
+    {
+        StagingP10IntegrationTest::loadBoundaryFixture();
+        if (! class_exists(R27BoundaryFixture\HistoricalStagingBoundary::class, false)) {
+            $source = str_replace("\r\n", "\n", file_get_contents(app_path('Staging/StagingBoundary.php')));
+            $source = preg_replace('/        \$p10 = false;.*?(?=        \$api =)/s', '', $source);
+            $source = str_replace('($developer || $p10)', '$developer', $source);
+            $source = str_replace(' || $p10', '', $source);
+            $source = str_replace('($p10 && $response->headers->has(\'Content-Disposition\')) ? "default-src \'none\'; sandbox" : ($developer', '$developer', $source);
+            $source = str_replace('base-uri \'self\'"));', 'base-uri \'self\'");', $source);
+            $this->assertSame('8e04c336362d102ff4e4009b720e5a477d17c68fcfb4089588ac62e8ef8b9dab', hash('sha256', $source), 'Historical boundary body must remain exact after reversing the authorized amendment.');
+            $source = str_replace('namespace App\\Staging;', 'namespace Tests\\Feature\\R27BoundaryFixture; use App\\Staging\\{WorkflowProvisioner, StagingFinancialAuthority, StagingFundsAuthority, StagingDeveloperMiddleware, StagingDeveloperAuthority, StagingFundsMiddleware};', $source);
+            $source = str_replace('final class StagingBoundary', 'final class HistoricalStagingBoundary', $source);
+            $source = str_replace("PHP_SAPI === 'cli-server' && ! app()->runningInConsole() && ! app()->runningUnitTests()", "PHP_SAPI === 'cli' && app()->runningUnitTests()", $source);
+            eval(substr($source, 5));
+        }
+
+        return new R27BoundaryFixture\HistoricalStagingBoundary;
+    }
+
+    public function test_p10_boundary_preserves_historical_route_origin_contact_method_and_header_decisions(): void
+    {
+        $historical = $this->historicalBoundary();
+        StagingP10IntegrationTest::withBoundaryFixture(function (array $context) use ($historical): void {
+            $merchant = '01m97v4cj7hxwhdzxgp09wgave';
+            $uuid = '01234567-89ab-cdef-0123-456789abcdef';
+            $base = '/merchants/'.$merchant;
+            $cases = [
+                ['/account', 'GET', [], []], ['/admin/chief', 'GET', [], []], ['/admin/staff', 'GET', [], []],
+                [$base.'/dashboard', 'GET', [], []], [$base.'/onboarding', 'GET', [], []],
+                [$base.'/verification/contact', 'POST', ['phone' => '+255600000000'], ['Origin' => StagingIdentity::ORIGIN]],
+                [$base.'/verification/contact', 'POST', ['phone' => '+255700000001'], ['Origin' => StagingIdentity::ORIGIN]],
+                [$base.'/payment-products', 'GET', [], []], [$base.'/payment-products/links', 'POST', [], ['Origin' => StagingIdentity::ORIGIN]],
+                [$base.'/payment-products/links', 'POST', [], []], ['/fictional-checkout/'.str_repeat('a', 64), 'GET', [], []],
+                [$base.'/finances/wallet', 'GET', [], []], [$base.'/finances/wallet', 'HEAD', [], []],
+                [$base.'/finances/settlements', 'POST', [], ['Origin' => StagingIdentity::ORIGIN]],
+                [$base.'/finances/withdrawals/'.$uuid.'/dispatch', 'POST', [], ['Origin' => StagingIdentity::ORIGIN]],
+                [$base.'/finances/withdrawals/'.$uuid.'/dispatch', 'GET', [], []],
+                ['/admin/finances/'.$merchant, 'GET', [], []],
+                [$base.'/developer-products/credentials', 'POST', [], ['Origin' => StagingIdentity::ORIGIN]],
+                [$base.'/developer-products/credentials', 'DELETE', [], ['Origin' => StagingIdentity::ORIGIN]],
+                ['/fictional-api/v1/merchants/'.$merchant.'/links', 'POST', [], []],
+                ['/fictional-api/v1/merchants/'.$merchant.'/links', 'GET', [], ['Origin' => StagingIdentity::ORIGIN]],
+                ['/fictional-api/v1/merchants/'.$merchant.'/links?extra=1', 'GET', [], []],
+                ['/admin/developer-products/'.$merchant, 'GET', [], []],
+                ['/login', 'POST', ['email' => 'person@real.test'], ['Origin' => StagingIdentity::ORIGIN]],
+                ['/login', 'POST', ['email' => 'fixture@example.test'], ['Origin' => StagingIdentity::ORIGIN]],
+                ['/account', 'GET', ['nin' => 'REAL'], []], ['/account', 'GET', ['phone' => '+255600000000'], []],
+                ['/provider/dispatch', 'POST', [], ['Origin' => StagingIdentity::ORIGIN]], ['/unknown', 'GET', [], []],
+            ];
+            $outcome = function (object $boundary, string $path, string $method, array $input, array $headers, bool $wrongHost = false): array {
+                $request = Request::create(($wrongHost ? 'http://127.0.0.1:18762' : StagingIdentity::ORIGIN).$path, $method, $input);
+                foreach ($headers as $key => $value) {
+                    $request->headers->set($key, $value);
+                }
+                app()->instance('request', $request);
+                try {
+                    $response = $boundary->handle($request, fn () => response('<html><body>Historical fixture</body></html>', 200, ['Content-Type' => 'text/html', 'X-Content-Type-Options' => 'nosniff']));
+                    $headers = $response->headers->all();
+                    unset($headers['date']);
+
+                    return [$response->getStatusCode(), $headers, $response->getContent()];
+                } catch (HttpExceptionInterface $error) {
+                    return [$error->getStatusCode()];
+                }
+            };
+            $current = new R27BoundaryFixture\StagingBoundary;
+            foreach ([false, true] as $p10Present) {
+                if (! $p10Present) {
+                    rename($context['root'].'/r27-program.json', $context['root'].'/r27-program.fixture-disabled');
+                } else {
+                    rename($context['root'].'/r27-program.fixture-disabled', $context['root'].'/r27-program.json');
+                }
+                foreach (['foundation', 'onboarding', 'payments', 'funds', 'developer'] as $profile) {
+                    $profileContext = $context;
+                    unset($profileContext['financial_program'], $profileContext['funds_program']);
+                    if ($profile !== 'foundation') {
+                        $profileContext['workflow_profile'] = WorkflowProvisioner::VERSION;
+                    }
+                    if (in_array($profile, ['payments', 'funds', 'developer'], true)) {
+                        $profileContext['financial_program'] = StagingFinancialAuthority::VERSION;
+                    }
+                    if (in_array($profile, ['funds', 'developer'], true)) {
+                        $profileContext['funds_program'] = StagingFundsAuthority::VERSION;
+                    }
+                    if ($profile === 'developer') {
+                        file_put_contents($context['root'].'/developer-program.json', '{}');
+                    } elseif (is_file($context['root'].'/developer-program.json')) {
+                        unlink($context['root'].'/developer-program.json');
+                    }
+                    app()->instance('staging.context', $profileContext);
+                    foreach ($cases as [$path, $method, $input, $headers]) {
+                        foreach ([false, true] as $wrongHost) {
+                            $this->assertSame($outcome($historical, $path, $method, $input, $headers, $wrongHost), $outcome($current, $path, $method, $input, $headers, $wrongHost), $profile.' '.$path.' '.$method.' p10='.(int) $p10Present);
+                        }
+                    }
+                }
+            }
+            $this->assertFalse(app()->bound(PaymentStore::class));
+            $this->assertFalse(app()->bound(MerchantFinancialReports::class));
+            $this->assertSame([], array_intersect(StagingP10Authority::ACTIONS, StagingFinancialAuthority::ACTIONS, StagingFundsAuthority::ACTIONS, StagingDeveloperAuthority::ACTIONS));
+        });
+    }
+
+    public function test_p10_addition_does_not_admit_existing_financial_or_developer_authorities(): void
+    {
+        foreach (StagingDeveloperAuthority::ACTIONS as $action) {
+            $this->assertStringStartsWith('r26.', $action);
+            $this->assertFalse(StagingP10Authority::allowsOperation($action));
+        }
+        foreach (StagingFundsAuthority::OPERATIONS as $action => $operation) {
+            $this->assertStringStartsWith('r25.', $action);
+            $this->assertFalse(StagingFundsAuthority::allowsOperation($operation));
+        }
+        $this->assertFalse(StagingP10Authority::evidenceAllowed());
+        $this->assertFalse(app()->bound(MerchantNotificationService::class));
+        $this->assertFalse(app()->bound(MerchantFinancialReports::class));
+        $this->assertSame([], array_intersect(StagingP10Authority::ACTIONS, StagingFundsAuthority::ACTIONS));
+    }
 
     private function composed(): array
     {
@@ -138,6 +266,6 @@ class StagingFinancialCompatibilityTest extends TestCase
         }
         $this->assertSame('ready', FinancialSchema::assertReady($this->paymentPdo, $this->schemaContext)['status']);
         $this->assertFalse(app()->bound(PaymentStore::class));
-        $this->assertSame(0,$funds->overview($owner,$merchant->id)['position']['operational_available_tzs']);
+        $this->assertSame(0, $funds->overview($owner, $merchant->id)['position']['operational_available_tzs']);
     }
 }
