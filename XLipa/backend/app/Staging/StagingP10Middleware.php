@@ -32,6 +32,7 @@ final class StagingP10Middleware
             $envelope = $grants['grants'][$key] ?? null;
             StagingIdentity::check(is_array($envelope));
             $c = StagingP10Authority::binding($envelope, $context, $actor->id, $merchant, $action, $request->getPathInfo(), $request->method(), $input, $request->session()->get('auth_version', 0));
+            StagingIngressAuthority::checkpoint($context, $c, false);
             (new StagingCapability($context))->authorize($envelope, $actor->id, $merchant, $action, $c['resource'], $c['version'], $c['command']);
             $request->attributes->set('staging.p10.command', $envelope);
             StagingP10Authority::current();
@@ -44,6 +45,7 @@ final class StagingP10Middleware
             if (StagingP10Authority::mutating($action)) {
                 StagingCommandState::begin($c);
                 $begun = true;
+                StagingIngressAuthority::checkpoint($context, $c);
             }
             $services = new StagingP10Services;
             $response = $services->run(fn (): Response => $next($request));

@@ -46,7 +46,9 @@ final class StagingP10Services
         $keys = StagingIdentity::read($context['root'].'/r25-keys.json');
         $evidence = new FictionalFundsEvidence(base64_decode($keys['settlement'], true), base64_decode($keys['payout'], true));
         $this->funds = new LedgerLifecycle($ledger, new StagingP10FundsAdmission, $evidence);
-        $this->reports = new MerchantFinancialReports($ledger, $this->funds, new MerchantAnalytics($ledger, null));
+        $program = StagingIdentity::verified(StagingIdentity::read($context['root'].'/r27-program.json'), $context['public']);
+        $methodVerifier = isset($program['method']) && in_array($command['action'], ['r27.reports.read', 'r27.reports.export'], true) ? new StagingP10MethodVerifier : null;
+        $this->reports = new MerchantFinancialReports($ledger, $this->funds, new MerchantAnalytics($ledger, $methodVerifier));
         $custody = StagingIdentity::read($context['root'].'/r27-custody.json');
         $key = base64_decode($custody['key'], true);
         StagingIdentity::check(is_string($key) && strlen($key) === 32);

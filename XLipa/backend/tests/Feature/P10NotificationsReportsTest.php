@@ -11,6 +11,8 @@ use App\Actions\Payments\MerchantAnalytics;
 use App\Actions\Payments\MerchantFinancialReports;
 use App\Actions\Payments\MerchantNotificationService;
 use App\Actions\Payments\MerchantWithdrawals;
+use App\Actions\Payments\MethodAttestationProtocol;
+use App\Actions\Payments\MethodAttestationVerifier;
 use App\Actions\Payments\MockPaymentLedger;
 use App\Actions\Payments\NotificationSchema;
 use App\Actions\Payments\NotificationTransport;
@@ -112,6 +114,34 @@ class P10NotificationsReportsTest extends TestCase
         } catch (HttpExceptionInterface $error) {
             $this->assertSame($status, $error->getStatusCode());
         }
+    }
+
+    public function test_nonempty_reports_and_exports_work_with_verification_interface_without_signing_access(): void
+    {
+        [$owner, $merchant] = $this->ready();
+        [$reference, $confirmation] = $this->confirm($owner, $merchant);
+        $clock = $this->paymentAdmission->time;
+        $evidence = new AnalyticsEvidence(str_repeat('A', 32));
+        $body = json_encode(['event_id' => (string) Str::uuid(), 'merchant_id' => $merchant->id, 'payment_reference' => $reference, 'confirmation_id' => $confirmation, 'amount_tzs' => 12500, 'currency' => 'TZS', 'method' => 'synthetic_bank', 'occurred_at' => $clock], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        (new MerchantAnalytics($this->ledger, $evidence))->attest($owner, $merchant->id, $body, $evidence->signature($body), $clock);
+        $verifier = new class implements MethodAttestationVerifier
+        {
+            public function verify(string $body, string $signature, int $now): array
+            {
+                return MethodAttestationProtocol::verify($body, $signature, $now, str_repeat('A', 32));
+            }
+        };
+        $readOnly = new MerchantFinancialReports($this->ledger, $this->funds, new MerchantAnalytics($this->ledger, $verifier));
+        $normal = $this->reports->report($owner, $merchant->id, [], $clock);
+        $this->assertSame($normal, $readOnly->report($owner, $merchant->id, [], $clock));
+        $this->assertSame(12500, $normal['confirmed_tzs']);
+        $this->assertSame(12500, $normal['analytics']['methods']['synthetic_bank']['value_tzs']);
+        foreach (['csv', 'pdf', 'xlsx'] as $format) {
+            $export = $readOnly->export($owner, $merchant->id, [], $clock, $format);
+            $this->assertNotEmpty($export);
+        }
+        $this->assertSame([], $this->transport->calls);
+        $this->assertFalse(method_exists($verifier, 'signature'));
     }
 
     public function test_payment_outbox_email_only_idempotency_retry_and_real_routes(): void

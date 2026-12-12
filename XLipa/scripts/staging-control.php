@@ -149,8 +149,18 @@ try {
         echo "Retired; stores and evidence retained. New provision required.\n";
         exit(0);
     }
+    if ($operation === 'retirement-inspect') {
+        $retiredContext = Identity::retirement($id);
+        Identity::path($retiredContext['root'].'/retired');
+        echo Identity::encode(['runtime' => $id, 'generation' => $retiredContext['generation'], 'root' => $retiredContext['root'], 'retired' => true]).PHP_EOL;
+        exit(0);
+    }
     $context = Identity::load($id);
     $root = $context['root'];
+    if ($operation === 'ingress-status') {
+        echo Identity::encode(\App\Staging\StagingIngressAuthority::current($id)).PHP_EOL;
+        exit(0);
+    }
     if (str_starts_with($operation, 'developer-')) {
         echo Identity::encode(StagingDeveloperCustodian::handle($operation, $context, array_slice($argv, 3))).PHP_EOL;
         exit(0);
@@ -164,6 +174,31 @@ try {
         exit(0);
     }
     $app = StagingRuntime::application($context);
+    if ($operation === 'ingress-plan') {
+        $actors = json_decode($argv[3] ?? '', true, 16, JSON_THROW_ON_ERROR);
+        $envelope = \App\Staging\StagingIngressAuthority::issue($context, $actors, $argv[4] ?? 'bootstrap');
+        saveJson($root.'/r27-ingress.json', $envelope);
+        echo Identity::encode(['id' => $envelope['value']['id'], 'phase' => $envelope['value']['phase']]).PHP_EOL;
+        exit(0);
+    }
+    if ($operation === 'ingress-interruption') {
+        $plan = \App\Staging\StagingIngressAuthority::current($id);
+        Identity::check($plan['phase'] === 'p10');
+        $spec = json_decode($argv[3] ?? '', true, 16, JSON_THROW_ON_ERROR);
+        Identity::check(array_keys($spec) === ['actor', 'merchant', 'action', 'resource']);
+        $grants = Identity::read($root.'/r27-capabilities.json');
+        $grant = $grants['grants'][\App\Staging\StagingP10Authority::key($spec['actor'], $spec['merchant'], $spec['action'], $spec['resource'])];
+        $c = Identity::verified($grant, $context['public']);
+        Identity::check(is_string($c['command']) && in_array($c['actor'], array_column($plan['actors'], 'actor'), true) && in_array($c['merchant'], $plan['merchants'], true));
+        $v = ['purpose' => 'fictional-r27-after-begin'];
+        foreach (['runtime', 'generation', 'release', 'store', 'actor', 'merchant', 'action', 'resource', 'command', 'expires'] as $key) {
+            $v[$key] = $c[$key];
+        }
+        Identity::check(! file_exists($root.'/r27-interruption.json'));
+        saveJson($root.'/r27-interruption.json', Identity::signed($v, \App\Staging\StagingIngressAuthority::secret($context)));
+        echo Identity::encode(['command' => $c['command']]).PHP_EOL;
+        exit(0);
+    }
     if ($operation === 'financial-status') {
         $pdo = new PDO('sqlite:'.Identity::path($root.'/financial.sqlite'));
         $pdo->exec('PRAGMA foreign_keys=ON; PRAGMA recursive_triggers=ON');

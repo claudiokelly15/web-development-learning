@@ -68,6 +68,23 @@ final class StagingP10Custodian
             self::save($root.'/r27-capabilities.json', ['chief-scopes' => [], 'grants' => []]);
             $program = array_intersect_key($context, array_flip(['namespace', 'issuer', 'runtime', 'generation', 'release', 'store', 'root', 'expires']));
             $program['program'] = StagingP10Authority::VERSION;
+            if (is_file($root.'/r27-ingress.json')) {
+                $plan = StagingIngressAuthority::current($context['runtime']);
+                StagingIdentity::check($plan['phase'] === 'onboarding' && array_diff($merchants, $plan['merchants']) === []);
+                $methodKey = random_bytes(32);
+                foreach ([...$otherKeys, $key, str_repeat('A', 32)] as $other) {
+                    StagingIdentity::check(! is_string($other) || ! hash_equals($methodKey, $other));
+                }
+                $keyId = bin2hex(random_bytes(16));
+                self::save($root.'/r27-method-key.json', ['key_id' => $keyId, 'key' => base64_encode($methodKey)]);
+                $metadata = ['purpose' => 'fictional-r27-method-v1'];
+                foreach (['runtime', 'generation', 'release', 'store'] as $field) {
+                    $metadata[$field] = $context[$field];
+                }
+                $metadata = [...$metadata, 'key_id' => $keyId, 'key_hash' => hash('sha256', $methodKey), 'merchants' => $merchants, 'rows' => [], 'issued' => time(), 'expires' => $context['expires']];
+                self::save($root.'/r27-method.json', StagingIdentity::signed($metadata, $secret));
+                $program['method'] = ['key' => hash_file('sha256', $root.'/r27-method-key.json')];
+            }
             foreach (['r27-custody.json', 'r27-recipients.json', 'r25-keys.json'] as $file) {
                 $program['files'][$file] = hash_file('sha256', StagingIdentity::path($root.'/'.$file));
             }

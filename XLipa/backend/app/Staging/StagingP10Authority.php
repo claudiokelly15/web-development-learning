@@ -136,6 +136,9 @@ final class StagingP10Authority
             StagingIdentity::check($context[$key] === $verified[$key] && $program[$key] === $verified[$key]);
         }
         StagingIdentity::check($program['program'] === self::VERSION && DB::connection()->getDatabaseName() === $verified['root'].'/workflow.sqlite');
+        if (isset($program['method'])) {
+            StagingIdentity::check(array_keys($program['method']) === ['key'] && hash_equals($program['method']['key'], hash_file('sha256', StagingIdentity::path($verified['root'].'/r27-method-key.json'))));
+        }
         foreach (['r27-custody.json', 'r27-recipients.json', 'r25-keys.json'] as $file) {
             StagingIdentity::check(hash_equals($program['files'][$file], hash_file('sha256', StagingIdentity::path($verified['root'].'/'.$file))));
         }

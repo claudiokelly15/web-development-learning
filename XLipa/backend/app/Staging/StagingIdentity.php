@@ -86,7 +86,7 @@ final class StagingIdentity
                 }
             }
         }
-        foreach (['staging-router.php', 'staging-control.php', 'financial-control.php', 'funds-control.php', 'p10-control.php'] as $file) {
+        foreach (['staging-router.php', 'staging-control.php', 'financial-control.php', 'funds-control.php', 'p10-control.php', 'r26-four-worker-proxy.cjs', 'Start-R27-Ingress.ps1', 'R26-Four-Worker.ps1', 'r27-acceptance-fixtures.php', 'Test-R27-Acceptance.cjs'] as $file) {
             $hashes[$file] = hash_file('sha256', dirname($base).'/scripts/'.$file);
         }
         $hashes['financial-schema-v1.json'] = hash_file('sha256', __DIR__.'/financial-schema-v1.json');

@@ -13,11 +13,11 @@ final class MerchantAnalytics
 
     public const METHODS = ['synthetic_mpesa' => 'M-Pesa (synthetic)', 'synthetic_mixx' => 'Mixx by Yas (synthetic)', 'synthetic_airtel' => 'Airtel Money (synthetic)', 'synthetic_halo' => 'HaloPesa (synthetic)', 'synthetic_bank' => 'Bank payment (synthetic)', 'synthetic_other' => 'Other (synthetic)', 'unknown' => 'Unknown'];
 
-    public function __construct(private readonly MockPaymentLedger $ledger, private readonly ?AnalyticsEvidence $evidence) {}
+    public function __construct(private readonly MockPaymentLedger $ledger, private readonly ?MethodAttestationVerifier $evidence) {}
 
     public function capture(User $actor, string $merchant, string $payment, array $input, int $now): array
     {
-        abort_unless($this->evidence !== null, 503);
+        abort_unless($this->evidence instanceof AnalyticsEvidence, 503);
         abort_unless(array_diff(array_keys($input), ['utm_source', 'campaign', 'referral_host', 'direct']) === [], 422);
         foreach (['utm_source', 'campaign', 'referral_host'] as $field) {
             abort_unless(! isset($input[$field]) || (is_string($input[$field]) && preg_match('/\A[a-zA-Z0-9_.-]{1,80}\z/D', $input[$field]) === 1), 422);
@@ -59,7 +59,7 @@ final class MerchantAnalytics
 
     public function attest(User $actor, string $merchant, string $body, string $signature, int $now): array
     {
-        abort_unless($this->evidence !== null, 503);
+        abort_unless($this->evidence instanceof AnalyticsEvidence, 503);
         $facts = $this->evidence->verify($body, $signature, $now);
         abort_unless($facts['merchant_id'] === $merchant, 404);
 

@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Actions\Payments\AnalyticsEvidence;
 use App\Actions\Payments\MerchantAnalytics;
 use App\Actions\Payments\MerchantWallet;
+use App\Actions\Payments\MethodAttestationProtocol;
+use App\Actions\Payments\MethodAttestationVerifier;
 use App\Actions\Payments\MockPaymentLedger;
 use App\Models\Merchant;
 use App\Models\User;
@@ -73,6 +75,34 @@ class MerchantAnalyticsTest extends TestCase
         } catch (HttpExceptionInterface $error) {
             $this->assertSame($status, $error->getStatusCode());
         }
+    }
+
+    public function test_verify_only_reports_preserve_historical_signatures_clock_totals_and_write_denials(): void
+    {
+        [$owner, $merchant] = $this->ready();
+        [$payment, $confirmation, $body] = $this->payment($owner, $merchant, 123, ['direct' => true], 'ok', 'synthetic_mpesa');
+        $before = $this->paymentPdo->query('SELECT * FROM analytics_methods')->fetchAll();
+        $clock = $this->paymentAdmission->time;
+        $verifier = new class implements MethodAttestationVerifier
+        {
+            public array $clocks = [];
+
+            public function verify(string $body, string $signature, int $now): array
+            {
+                $this->clocks[] = $now;
+
+                return MethodAttestationProtocol::verify($body, $signature, $now, str_repeat('A', 32));
+            }
+        };
+        $readOnly = new MerchantAnalytics(new MockPaymentLedger($this->payments->engine, $this->ledgerAdmission), $verifier);
+        $this->assertSame($this->analytics->report($owner, $merchant->id, [], $clock + 600000), $readOnly->report($owner, $merchant->id, [], $clock + 600000));
+        $this->assertSame([$clock], $verifier->clocks);
+        $this->denied(fn () => $readOnly->capture($owner, $merchant->id, $payment, [], $clock), 503);
+        $this->denied(fn () => $readOnly->attest($owner, $merchant->id, $body, $this->evidence->signature($body), $clock), 503);
+        $this->denied(fn () => MethodAttestationProtocol::verify($body, $this->evidence->signature($body), $clock, str_repeat('B', 32)), 401);
+        $this->denied(fn () => MethodAttestationProtocol::verify($body, $this->evidence->signature($body), $clock + 600000, str_repeat('A', 32)), 422);
+        $this->assertSame($before, $this->paymentPdo->query('SELECT * FROM analytics_methods')->fetchAll());
+        $this->assertSame($confirmation, $before[0]['confirmation_id']);
     }
 
     public function test_dimensions_reconcile_exactly_without_counting_pending_failed_or_customers(): void

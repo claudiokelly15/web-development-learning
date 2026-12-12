@@ -11,6 +11,7 @@ use App\Staging\StagingCommandState;
 use App\Staging\StagingFinancialAuthority;
 use App\Staging\StagingFundsAuthority;
 use App\Staging\StagingIdentity;
+use App\Staging\StagingIngressAuthority;
 use App\Staging\StagingP10Authority as Authority;
 use App\Staging\StagingP10FundsAdmission;
 use App\Staging\StagingP10LedgerAdmission;
@@ -46,7 +47,7 @@ class StagingP10IntegrationTest extends TestCase
             return;
         }
         $aliases = 'use App\\Staging\\{FinancialSchema, StagingFinancialAuthority, StagingFundsAuthority, StagingCapability, StagingCommandState, WorkflowProvisioner, StagingDeveloperMiddleware, StagingDeveloperAuthority, StagingFundsMiddleware};';
-        foreach (['StagingIdentity', 'StagingP10Authority', 'StagingBoundary', 'StagingP10Middleware'] as $class) {
+        foreach (['StagingIdentity', 'StagingP10Authority', 'StagingIngressAuthority', 'StagingP10MethodVerifier', 'StagingBoundary', 'StagingP10Middleware'] as $class) {
             $source = file_get_contents(app_path('Staging/'.$class.'.php'));
             $source = str_replace('namespace App\\Staging;', 'namespace Tests\\Feature\\R27BoundaryFixture; '.$aliases, $source, $count);
             if ($count !== 1) {
@@ -317,6 +318,94 @@ class StagingP10IntegrationTest extends TestCase
             $pdo = new PDO('sqlite:'.$context['root'].'/admission.sqlite');
             $this->assertSame(1, (int) $pdo->query('SELECT count(*) FROM commands')->fetchColumn());
             unset($pdo);
+        });
+    }
+
+    public function test_scoped_method_verifier_checks_signed_provenance_and_historical_received_clock(): void
+    {
+        [$owner, $merchant] = $this->eligible();
+        $owner = $owner->fresh();
+        $merchant = $merchant->fresh();
+        self::withBoundaryFixture(function (array $context, string $secret, array $program, callable $save) use ($owner, $merchant): void {
+            $key = random_bytes(32);
+            $clock = 1700000000000;
+            $facts = ['event_id' => $this->source, 'merchant_id' => $merchant->id, 'payment_reference' => $this->source, 'confirmation_id' => '11234567-89ab-cdef-0123-456789abcdef', 'amount_tzs' => 12500, 'currency' => 'TZS', 'method' => 'synthetic_bank', 'occurred_at' => $clock];
+            $body = StagingIdentity::encode($facts);
+            $signature = hash_hmac('sha256', 'xlipa-fictional-method-v1:'.$body, $key);
+            $keyId = bin2hex(random_bytes(16));
+            $save($context['root'].'/r27-method-key.json', ['key_id' => $keyId, 'key' => base64_encode($key)]);
+            $program['method'] = ['key' => hash_file('sha256', $context['root'].'/r27-method-key.json')];
+            $save($context['root'].'/r27-program.json', StagingIdentity::signed($program, $secret));
+            $metadata = ['purpose' => 'fictional-r27-method-v1'];
+            foreach (['runtime', 'generation', 'release', 'store'] as $field) {
+                $metadata[$field] = $context[$field];
+            }
+            $metadata = [...$metadata, 'key_id' => $keyId, 'key_hash' => hash('sha256', $key), 'merchants' => [$merchant->id], 'rows' => [['merchant' => $merchant->id, 'payment' => $facts['payment_reference'], 'confirmation' => $facts['confirmation_id'], 'body_hash' => hash('sha256', $body), 'signature' => $signature, 'received_at' => $clock, 'provenance' => 'fresh-signed-fixture']], 'issued' => time(), 'expires' => $context['expires']];
+            $save($context['root'].'/r27-method.json', StagingIdentity::signed($metadata, $secret));
+            $resource = '/merchants/'.$merchant->id.'/reports';
+            $c = [...array_intersect_key($context, array_flip(['namespace', 'issuer', 'runtime', 'release', 'generation', 'store'])), 'id' => bin2hex(random_bytes(16)), 'issued' => time() - 1, 'expires' => time() + 60,
+                'actor' => $owner->id, 'merchant' => $merchant->id, 'action' => 'r27.reports.read', 'resource' => $resource, 'method' => 'GET', 'payload_hash' => Authority::digest('r27.reports.read', []), 'version' => $owner->auth_version, 'email_version' => $owner->email_binding_version, 'command' => null, ...R27BoundaryFixture\StagingP10Authority::actorClaims($owner, $merchant, 'r27.reports.read')];
+            $request = Request::create(StagingIdentity::ORIGIN.$resource);
+            $request->setLaravelSession(app('session')->driver());
+            $request->session()->put('auth_version', $owner->auth_version);
+            $request->attributes->set('staging.p10.command', StagingIdentity::signed($c, $secret));
+            app()->instance('request', $request);
+            auth()->setUser($owner);
+            $verifier = new R27BoundaryFixture\StagingP10MethodVerifier;
+            $this->assertSame($facts, $verifier->verify($body, $signature, $clock));
+            $this->httpDenied(fn () => $verifier->verify($body, hash_hmac('sha256', 'xlipa-fictional-method-v1:'.$body, random_bytes(32)), $clock), 401);
+            $this->httpDenied(fn () => $verifier->verify($body, $signature, $clock + 600000), 422);
+            $save($context['root'].'/r27-method.json', StagingIdentity::signed([...$metadata, 'rows' => []], $secret));
+            $withoutProvenance = new R27BoundaryFixture\StagingP10MethodVerifier;
+            $this->denied(fn () => $withoutProvenance->verify($body, $signature, $clock));
+            $this->denied(fn () => $verifier->verify($body, $signature, $clock));
+            $save($context['root'].'/r27-method-key.json', ['key_id' => $keyId, 'key' => base64_encode(random_bytes(32))]);
+            $this->denied(fn () => new R27BoundaryFixture\StagingP10MethodVerifier);
+            $this->assertFalse(method_exists($verifier, 'signature'));
+        });
+    }
+
+    public function test_signed_checkpoint_stops_before_services_and_preserves_consumption_and_unresolved_outcome(): void
+    {
+        [$owner, $merchant] = $this->eligible();
+        $owner = $owner->fresh();
+        $merchant = $merchant->fresh();
+        self::withBoundaryFixture(function (array $context, string $secret, array $program, callable $save) use ($owner, $merchant): void {
+            $resource = '/merchants/'.$merchant->id.'/reports/export/pdf';
+            $c = [...array_intersect_key($context, array_flip(['namespace', 'issuer', 'runtime', 'release', 'generation', 'store'])), 'id' => bin2hex(random_bytes(16)), 'issued' => time() - 1, 'expires' => time() + 60,
+                'actor' => $owner->id, 'merchant' => $merchant->id, 'action' => 'r27.reports.export', 'resource' => $resource, 'method' => 'GET', 'payload_hash' => Authority::digest('r27.reports.export', []), 'version' => $owner->auth_version, 'email_version' => $owner->email_binding_version, 'command' => bin2hex(random_bytes(16)), ...R27BoundaryFixture\StagingP10Authority::actorClaims($owner, $merchant, 'r27.reports.export')];
+            $save($context['root'].'/r27-capabilities.json', ['chief-scopes' => [], 'grants' => [Authority::key($owner->id, $merchant->id, $c['action'], $resource) => StagingIdentity::signed($c, $secret)]]);
+            $plan = ['namespace' => $context['namespace'], 'purpose' => StagingIngressAuthority::PURPOSE];
+            foreach (['issuer', 'runtime', 'generation', 'release', 'origin', 'store', 'headers', 'schemas'] as $field) {
+                $plan[$field] = $context[$field];
+            }
+            $other = '01ARZ3NDEKTSV4RRFFQ69G5FAW';
+            $plan = [...$plan, 'pins' => StagingIngressAuthority::pins(), 'id' => bin2hex(random_bytes(16)), 'actors' => [['actor' => $owner->id, 'role' => 'merchant', 'merchant' => $merchant->id], ['actor' => $owner->id + 100, 'role' => 'merchant', 'merchant' => $other], ['actor' => $owner->id + 101, 'role' => 'chief_admin', 'merchant' => null], ['actor' => $owner->id + 102, 'role' => 'admin', 'merchant' => null]], 'merchants' => [$merchant->id, $other], 'applications' => [], 'phase' => 'p10', 'issued' => time() - 1, 'expires' => $context['expires']];
+            $save($context['root'].'/r27-ingress.json', StagingIdentity::signed($plan, $secret));
+            $checkpoint = ['purpose' => 'fictional-r27-after-begin'];
+            foreach (['runtime', 'generation', 'release', 'store', 'actor', 'merchant', 'action', 'resource', 'command', 'expires'] as $field) {
+                $checkpoint[$field] = $c[$field];
+            }
+            $request = Request::create(StagingIdentity::ORIGIN.$resource);
+            $request->setUserResolver(fn () => $owner);
+            $request->setLaravelSession(app('session')->driver());
+            $request->session()->put('auth_version', $owner->auth_version);
+            $next = fn (Request $r) => (new R27BoundaryFixture\StagingP10Middleware)->handle($r, fn () => $this->fail('Checkpoint invoked a business service.'));
+            $before = hash_file('sha256', $context['root'].'/financial.sqlite');
+            $save($context['root'].'/r27-interruption.json', ['value' => $checkpoint, 'signature' => base64_encode(str_repeat('x', 64))]);
+            $this->httpDenied(fn () => self::boundaryResponse($request, $next));
+            $this->assertFileDoesNotExist($context['root'].'/workflow-command-'.$c['command'].'.claimed');
+            $save($context['root'].'/r27-interruption.json', StagingIdentity::signed($checkpoint, $secret));
+            try {
+                self::boundaryResponse($request, $next);
+                $this->fail('Signed checkpoint did not interrupt.');
+            } catch (\LogicException $error) {
+                $this->assertSame('Authorized fictional checkpoint after durable begin.', $error->getMessage());
+            }
+            $this->assertSame('unresolved', file_get_contents($context['root'].'/workflow-command-'.$c['command'].'.outcome'));
+            $this->httpDenied(fn () => self::boundaryResponse($request, $next));
+            $this->denied(fn () => StagingCommandState::assertNotUnresolved($c));
+            $this->assertSame($before, hash_file('sha256', $context['root'].'/financial.sqlite'));
         });
     }
 
