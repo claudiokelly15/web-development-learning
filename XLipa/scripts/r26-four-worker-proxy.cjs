@@ -21,10 +21,15 @@ function validateApi(method,url,rawHeaders,peer,merchant){
   return 0;
 }
 function forwardHeaders(raw){const result=[];for(let i=0;i<raw.length;i+=2){if(raw[i].toLowerCase()!=='connection')result.push(raw[i],raw[i+1]);}result.push('Connection','close');return result;}
+// Only after full admission. Workflow writes can commit before a slow response arrives.
+function workflowWrite(req){
+  return req.method==='POST' && /^\/(?:merchants\/[A-Za-z0-9]{26}\/(?:onboarding\/complete|verification\/(?:contact|request|code|identity)|applications\/integrated\/(?:submit|resolve))|admin\/applications\/[A-Za-z0-9]{26}\/decision)$/.test(req.url);
+}
 function dispatch(port,req,body,onResponse,onError,transport=http.request){
   assert.ok(PORTS.includes(port));assert.ok(Buffer.isBuffer(body));
-  const outgoing=transport({host:'127.0.0.2',port,method:req.method,path:req.url,headers:forwardHeaders(req.rawHeaders),agent:false,timeout:10000,maxHeaderSize:16384},onResponse);
-  outgoing.on('timeout',()=>outgoing.destroy(Error('Owned upstream timeout')));outgoing.on('error',onError);outgoing.end(body);return outgoing;
+  const outgoing=transport({host:'127.0.0.2',port,method:req.method,path:req.url,headers:forwardHeaders(req.rawHeaders),agent:false,timeout:workflowWrite(req)?20000:10000,maxHeaderSize:16384},onResponse);
+  outgoing.once('timeout',()=>outgoing.destroy(Object.assign(Error('Owned upstream timeout'),{code:'XLIPA_UPSTREAM_TIMEOUT'})));
+  outgoing.on('error',onError);outgoing.end(body);return outgoing;
 }
 const crypto=require('node:crypto'),cp=require('node:child_process');
 const ORIGIN='http://'+HOST,PHP='C:/Users/hp/.config/herd/bin/php85/php.exe';
@@ -155,7 +160,8 @@ if(require.main===module){
     if(denied){req.resume();reject(denied);record({id,start,end:Date.now(),status:denied,port:null});return;}
     if(active>=4){req.resume();reject(503);record({id,start,end:Date.now(),status:503,port:null});return;}
     active++;const port=PORTS[cursor++%4],chunks=[];let bytes=0;
-    timer=setTimeout(()=>{upstream?.destroy();if(!res.headersSent)reject(504);else res.destroy();finish(504,port);},15000);
+    const deadline=()=>{if(done)return;finish(504,port);upstream?.destroy();if(!res.headersSent)reject(504);else res.destroy();};
+    timer=setTimeout(deadline,15000);
     res.on('close',()=>{if(!res.writableFinished){upstream?.destroy();finish(499,port);}});
     req.on('aborted',()=>{upstream?.destroy();finish(400,port);});
     req.on('data',chunk=>{bytes+=chunk.length;if(bytes>4096){reject(413);finish(413,port);req.destroy();}else chunks.push(chunk);});
@@ -165,12 +171,21 @@ if(require.main===module){
       let current;try{if(!req.url.startsWith('/fictional-api/'))current=runtimeContext(runtime);}catch{}
       const bodyDenied=validate(req.method,req.url,req.rawHeaders,req.socket.remoteAddress,merchant,current,body);
       if(bodyDenied){reject(bodyDenied);finish(bodyDenied,port);return;}
+      if(workflowWrite(req)){
+        clearTimeout(timer);
+        const remaining=25000-(Date.now()-start);
+        if(remaining<=0){deadline();return;}
+        timer=setTimeout(deadline,remaining);
+      }
       // Literal numeric host and fixed ports: never resolve client-controlled names.
       upstream=dispatch(port,req,body,response=>{
         const headers={...response.headers};delete headers['transfer-encoding'];delete headers.connection;headers.connection='close';
         res.writeHead(response.statusCode,headers);response.pipe(res);
         response.on('end',()=>finish(response.statusCode,port));response.on('error',()=>{res.destroy();finish(502,port);});
-      },()=>{if(!done){if(!res.headersSent)reject(502);else res.destroy();finish(502,port);}});
+      },error=>{if(!done){
+        if(error?.code==='XLIPA_UPSTREAM_TIMEOUT')record({id,port,event:'upstream-timeout'});
+        if(!res.headersSent)reject(502);else res.destroy();finish(502,port);
+      }});
     });
   });
   server.on('connect',(_req,socket)=>socket.end('HTTP/1.1 405 Method Not Allowed\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'));

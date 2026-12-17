@@ -78,7 +78,15 @@ async function main(runtime,operation,authorization){
     }
     const application=await onboard(owner,'Fictional R27 Acceptance'),second=await onboard(other,'Fictional R27 Other Tenant');
     control('ingress-plan',JSON.stringify(plan.actors),'onboarding');fresh();
-    for(const [app,outcome] of [[application,'approved'],[second,'rejected']]){control('grant-decision-read',chief.email,app);const page=await chief.browser.request(`/admin/applications/${app}/decision`);control('prepare-decision',chief.email,app,outcome);control('assure-chief',chief.email,app);const response=await chief.browser.request(`/admin/applications/${app}/decision`,{_token:token(page)});assert.equal(response.status,200);assert.equal(JSON.parse(response.body).status,outcome);}
+    for(const [app,outcome] of [[application,'approved'],[second,'rejected']]){
+      control('grant-decision-read',chief.email,app);
+      const page=await chief.browser.request(`/admin/applications/${app}/decision`);
+      control('prepare-decision',chief.email,app,...decisionReason(outcome));
+      control('assure-chief',chief.email,app);
+      const response=await chief.browser.request(`/admin/applications/${app}/decision`,{_token:token(page)});
+      assert.equal(response.status,200);
+      assert.equal(JSON.parse(response.body).status,outcome);
+    }
     assert.equal((await owner.browser.request(`/merchants/${other.merchant}/onboarding/complete`)).status,404);
     const handoff={owner:{actor:owner.actor,merchant:owner.merchant,application},chief:{actor:chief.actor},staff:{actor:staff.actor},rejected:{actor:other.actor,merchant:other.merchant,application:second}};
     assert.ok(plan.merchants.includes(handoff.owner.merchant)&&plan.applications.includes(application));
@@ -120,5 +128,9 @@ async function main(runtime,operation,authorization){
   fs.writeFileSync(path.join(root,'r27-http-plan.json'),JSON.stringify({merchant:owner.merchant,owner:{email:owner.email,password:owner.password},chief:{email:chief.email,password:chief.password},documents:fixtures.documents}),{flag:'wx',mode:0o600});
   fs.writeFileSync(path.join(root,'r27-http-complete.json'),JSON.stringify({runtime,release:plan.release,plan:plan.id,artifacts}),{flag:'wx',mode:0o600});
 }
-module.exports={client,token,capture,requireFixtures,httpDiagnostic};
+function decisionReason(outcome){
+  assert.ok(['approved','rejected'].includes(outcome));
+  return outcome==='rejected'?['fictional_incomplete_requirements']:[];
+}
+module.exports={client,token,capture,requireFixtures,httpDiagnostic,decisionReason};
 if(require.main===module)main(...process.argv.slice(2)).catch(()=>{process.stderr.write('R27 acceptance stopped; preserve private evidence, do not replay mutations.\n');process.exitCode=1;});

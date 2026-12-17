@@ -1,6 +1,46 @@
 # R2.7 source implementation and isolated review — 11 December 2026
 
-## Consolidated verification and owner decision — 17 December 2026
+## Active recovery checkpoint — 17 December 2026
+
+The owner's Master Autonomous Pre-Selcom Completion Directive approves the three paths below and provider-independent work through R7. Earlier per-stage review stops are historical. Use only disposable local staging. No operational stores, live providers, public access, commit, push or deployment.
+
+**R2.7 in progress, R2.6 acceptance deferred, 70% → 70% (+0 points).** Baseline `50bffd2`, source inventory and release below. In `.recovery/r27-three-17/` the fresh resumed-affected run passed 174/174 with 6,216 assertions, exit 0. The unchanged resumed-protected verifier passed 29 pins, 3 manifests, 4 INT-05 pins, 4 guards, 321 syntax checks, 15 Pint checks, 33/971 functional and 546/4,910 regression, exit 0. The original empty affected files remain preserved. Check resumed-comprehensive.exit, log and XML before any repeat. The initial CLI PID was 5256.
+
+The single resumed-comprehensive run has now closed with native exit 0, 1,577 tests, 1,576 passed, 25,990 assertions, zero errors or failures and one opt-in test_export_safe_browser_demo skip. JUnit time 1,350.420565 seconds. Only the proxy and its Node test changed among 412 entries during that run. All PHP entries match. Do not attribute a stable full-release pass to the new proxy.
+
+Added `scripts/New-LocalStagingCopy.ps1` for restricted local copies outside OneDrive, excluding operational databases, environment files and previous runtime state. Added `scripts/R27ExportCheck.php` and `scripts/Test-R27-ExportCheck.php` with 15 passing isolated PDF, CSV and XLSX checks for five exact totals, merchant substitution, missing/duplicate rows and one-TZS drift. Live export inspection remains separate.
+
+Disposable labs are under LocalAppData. Each uses a separate issuer, four new fictional accounts and the same loopback-only topology. Keep all evidence private.
+
+* XLipaLab-4bd52f657647401bb2b1626fd94e7702, release 44f65922, onboarding exit 1. Request 29 returned 502 after 11,214 ms. Six completed commands including submit, one pending_review and one draft. Timeout suspected, unproven. Stopped and retired without replay.
+* XLipaLab-1ea72e766be948369423475a5cb81b41, release a2080d3f, submission-only deadline extension. Worker inspection passed. Launcher wrapper failed to record bootstrap exit. Separate onboarding exit 1 at request 23. Explicit upstream-timeout event, 502 after 11,132 ms, three completed commands including OTP request and two drafts. Stopped and retired without replay. Neither observation establishes the cause of R2.6 HTTP 500 or 503.
+* XLipaLab-badc1756619a42a1b629506586e74d2c, run-ddb6eaac83ed394aa944184dbdb3517c, release `667abc550c5315ac4eaa394a5459e77a326d38813a26a80d6e6296d93792414c`. Check private .recovery exit records and scripts/.staging generation evidence before advancing. The current r26-four-worker-proxy.cjs gives admitted onboarding and decision POSTs 20 seconds upstream within 25 seconds total after body validation. Initial receipt remains bounded at 15 seconds. API limits, origin, grants, four slots, fixed ports and no-retry policy remain unchanged. Test-P10-Ingress.cjs passed 246 cases including 73 historical with 13 fake dispatches, zero listeners and zero network connections.
+
+R2.8 depends on ordinary journey evidence. R3 business workflows, R4 attribution, R5 recovery/security, R6 acceptance and R7 handoff remain open.
+
+## Historical owner review — 17 December 2026
+
+**R2.7 partial, acceptance withheld. R2.6 deferred. Retain approximately 70% (+0 percentage points).** The clean worktree recovered at `50bffd2e7deae97b5d7663972f7d28db9766c460` already contains three source changes outside this task's authorization. This review changed only the report. Preserve the code pending the owner's scope decision. Do not execute fixture operations or activate staging, Selcom or deployment.
+
+### Reconciliation of the 25 paths
+
+The Git comparison from `a8320bab77cd643253feab124a3b94996c306936` through `50bffd2` accounts for exactly 25 paths. All 21 entries in `.recovery/r27-consolidated-20261212/inventory.json` are present, plus this permitted report and the three files below. No recovery artifact contributes to that Git count. The interface count agrees, although a separate interface path list was unavailable.
+
+| Outside the 21 authorized paths, relative to backend/app/Staging | Existing change in 50bffd2 | Current SHA-256 |
+|---|---|---|
+| StagingFinancialAuthority.php | CLI delegation for r24.payment.create, r24.mock.event and r24.ledger.post | `d818e221f8b9acb1ccbd1210e6f1d725d1b064f30b5bfde208acba6783bea764` |
+| StagingFundsAuthority.php | CLI delegation for the five R2.5 actions listed below and an import cleanup | `e5da65526e58e9d7530ac2843afad382ae2cded849a5b6042b6faba49b84358a` |
+| StagingFixtureMethodEvidence.php | New fixture signer and verifier for the third step | `4036835f3bcbe9fc58a7674b52112f761481d13f8daf2ce01948f07e1a3a22aa` |
+
+The later commit also modified six listed paths, MerchantAnalytics.php, P10NotificationsReportsTest.php, StagingIngressAuthorityTest.php, StagingP10IntegrationTest.php, Test-R27-Acceptance.cjs and r27-acceptance-fixtures.php. The last now exposes prepare, payout, certify and verify. The original cli-server and origin checks remain after both new branches. The proposal and tests below are review requirements for these existing changes. Their presence does not authorize execution or establish compliance.
+
+### Verification by source snapshot
+
+* **Authorized checkpoint b0eaf75.** Recovered and parsed the closed XML for the original affected failure, corrected schema class, expanded focused run, affected rerun and comprehensive run. The schema recheck passed 26/26 with 47 assertions and native exit 0 after the proc_open runner error. The unchanged snapshots and evidence index match. The results below complete the requested isolated sequence for this checkpoint. No duplicate run was started. Fresh historical comparisons found zero differences across 265 preservation and 108 closure entries.
+* **Current HEAD 50bffd2.** Eight hashes changed from the 411-entry checkpoint and the signer was added. All 412 current entries match `.recovery/r27-three-17/before.json` (SHA-256 `3440c9db08c67763ca46a1479efba016f0441726ebd8002f18bbc6af00b9d517`). That directory records release `44f65922be7e5a84ecb8fa80352f3ad6d497544c77d1964f071be04d722ece21` (release.exit 0), Node 230 (node.exit 0), targeted PHP 4/246 (target-final.exit 0) and race tests 3/151 (race.exit 0). Earlier integration1–5 exits were 2, 2, 1, 2, 1 and integration6–7 exited 0. Preserve these separate attempts.
+* **Current HEAD remains unverified as a whole.** Both affected.log and affected.xml in r27-three-17 are empty, with no affected.exit or active PHP CLI process observed. Cause unknown. No completed protected or comprehensive run was found for this snapshot. The passing checkpoint results cannot certify the additional authority changes. Stop for owner review before advancing that separate scope. Financial preparation, signed nonempty reporting, restart behavior, HTTP/browser acceptance and artifact review remain open.
+
+## Consolidated verification and owner decision — 17 December 2026 (historical 21-path checkpoint)
 
 **R2.7 remains partial. Final acceptance is withheld. R2.6 remains deferred. Core completion stays at approximately 70% (+0 percentage points).** Isolated tests establish source behavior. Financial preparation, nonempty signed reporting evidence, ordinary HTTP and browser acceptance, interruption across restart and artifact review remain outstanding. Operational activation, Selcom and deployment remain NO-GO. Stop for owner review of the three paths below. No implementation source was edited during this recovery.
 

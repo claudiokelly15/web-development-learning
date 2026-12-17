@@ -162,6 +162,9 @@ check('no dispatch on rejection',dispatched,1);
 const audit=JSON.stringify(auditRecord({id:1,status:403,port:null,password:'SECRET',cookie:'SECRET',grant:'SECRET',body:'SECRET',identity:'SECRET',url:'SECRET'}));
 check('sensitive audit redaction',audit.includes('SECRET'),false);
 const wrapper=require('./Test-R27-Acceptance.cjs');
+check('approval omits reason',wrapper.decisionReason('approved'),[]);
+check('rejection supplies fictional reason',wrapper.decisionReason('rejected'),['fictional_incomplete_requirements']);
+assert.throws(()=>wrapper.decisionReason('unknown'));cases++;
 check('wrapper import has no runtime work',typeof wrapper.requireFixtures,'function');
 check('HTTP diagnostics redact signed queries and response contents',JSON.stringify(wrapper.httpDiagnostic('/email/verify/1/hash?signature=SECRET',503,Buffer.from('SECRET'),1)).includes('SECRET'),false);
 const fixtureResult={runtime:plan.runtime,generation:plan.generation,release:plan.release,store:plan.store,categories:['payment','method','settlement','withdrawal-advice','confirmed-reconciled-payout','payment-notification','withdrawal-notification'],confirmed_tzs:12500,settled_tzs:12500,payout_tzs:2500,documents:['payment','settlement','advice','payout'].map(kind=>({kind,source}))};
@@ -178,5 +181,20 @@ try{
 }finally{
   assert.equal(path.dirname(temporary),path.resolve(os.tmpdir()));assert.ok(path.basename(temporary).startsWith('xlipa-r27-capture-'));
   for(const name of fs.readdirSync(temporary)){assert.ok(['fixture-pdf.bin','fixture-pdf.json'].includes(name));fs.unlinkSync(path.join(temporary,name));}fs.rmdirSync(temporary);
+}
+const submissionPath=`/merchants/${merchant}/applications/integrated/submit`;
+for(const [method,url,timeout] of [
+  ['POST',submissionPath,20000],['GET',submissionPath,10000],['POST',submissionPath+'?x',10000],['POST',base+'/links',10000],
+  ['POST','/merchants/'+merchant+'/verification/request',20000],['POST','/admin/applications/'+merchant+'/decision',20000],
+  ['POST','/merchants/'+merchant+'/verification/unknown',10000],['POST','/merchants/'+merchant+'/notifications/preferences',10000],
+]){
+  let attempts=0,errors=[];
+  const outgoing=dispatch(PORTS[0],{method,url,rawHeaders:headers},Buffer.alloc(0),forbidden,error=>errors.push(error.code),options=>{
+    dispatched++;attempts++;
+    check('bounded upstream '+method+url,options.timeout,timeout);
+    const fake=new EventEmitter();fake.end=()=>{};fake.destroy=error=>fake.emit('error',error);return fake;
+  });
+  outgoing.emit('timeout');outgoing.emit('timeout');
+  check('timeout never retries '+url,[attempts,errors],[1,['XLIPA_UPSTREAM_TIMEOUT']]);
 }
 process.stdout.write(JSON.stringify({status:'PASS',cases,historicalCases:73,fakeDispatches:calls+dispatched,listeners:0,networkConnections:0,scope:'API compatibility, web grammar, signed ephemeral generation and fake dispatch; production runtime verifier not invoked'})+'\n');
