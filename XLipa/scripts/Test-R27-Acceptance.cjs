@@ -38,7 +38,12 @@ async function main(runtime,operation,authorization){
   let plan=runtimeContext(runtime);assert.equal(authorization,plan.id,'Exact separately approved signed plan required');assert.notEqual(plan.phase,'bootstrap');
   const root=path.join(__dirname,'.staging',runtime);
   function fixtureResult(){
+    const checked=JSON.parse(native(PHP,[...PHP_OPTIONS,path.join(__dirname,'r27-acceptance-fixtures.php'),runtime,'verify']));
     const envelope=privateJson(path.join(root,'r27-verified-fixture-result.json'));
+    assert.deepEqual(envelope.value,checked);
+    assert.equal(checked.actor,owner.actor);assert.equal(checked.merchant,owner.merchant);
+    assert.equal(checked.events.length,3);assert.equal(checked.deliveries.length,5);
+    assert.deepEqual([checked.confirmed_tzs,checked.settled_tzs,checked.payout_tzs],[12500,12500,2500]);
     const trust=privateJson(path.join(__dirname,'.staging','issuer-public.json'));
     const result=verifySigned(envelope,trust);assert.equal(result.purpose,'fictional-r27-fixture-result-v1');assert.equal(result.plan,plan.id);assert.ok(result.expires>Math.floor(Date.now()/1000)&&result.expires<=plan.expires);requireFixtures(result,plan);return result;
   }
@@ -58,7 +63,7 @@ async function main(runtime,operation,authorization){
   const owners=actors.filter(a=>a.role==='merchant'),owner=owners[0],other=owners[1],chief=actors.find(a=>a.role==='chief_admin'),staff=actors.find(a=>a.role==='admin');
   async function login(a,verify=false){fresh();let page=await a.browser.request('/xlipasignin.html');assert.equal((await a.browser.request('/login',{_token:token(page),email:a.email,password:a.password})).status,302);
     if(verify){const link=new URL(control('verify-link',a.email));assert.equal(link.origin,ORIGIN);assert.equal((await a.browser.request(link.pathname+link.search)).status,302);}return token(await a.browser.request('/account'));}
-  function grant(a,action,resource,input={}){fresh();return p10('grant',a.email,JSON.stringify({merchant:owner.merchant,action,resource,method:action==='r27.preferences.update'?'POST':'GET',input}));}
+  function grant(a,action,resource,input=[]){fresh();return p10('grant',a.email,JSON.stringify({merchant:owner.merchant,action,resource,method:action==='r27.preferences.update'?'POST':'GET',input}));}
   if(operation==='onboarding'){
     assert.equal(plan.phase,'onboarding');for(const a of actors)await login(a,true);
     async function onboard(a,label){

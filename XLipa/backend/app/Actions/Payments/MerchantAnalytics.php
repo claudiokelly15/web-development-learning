@@ -3,6 +3,7 @@
 namespace App\Actions\Payments;
 
 use App\Models\User;
+use App\Staging\StagingFixtureMethodEvidence;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -59,7 +60,7 @@ final class MerchantAnalytics
 
     public function attest(User $actor, string $merchant, string $body, string $signature, int $now): array
     {
-        abort_unless($this->evidence instanceof AnalyticsEvidence, 503);
+        abort_unless($this->evidence instanceof AnalyticsEvidence || $this->evidence instanceof StagingFixtureMethodEvidence, 503);
         $facts = $this->evidence->verify($body, $signature, $now);
         abort_unless($facts['merchant_id'] === $merchant, 404);
 

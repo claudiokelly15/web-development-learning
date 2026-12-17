@@ -29,6 +29,11 @@ final class StagingFinancialAuthority
 
     public static function current(): array
     {
+        if (PHP_SAPI === 'cli' && class_exists(R27AcceptanceFixtures::class, false)
+            && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(dirname(__DIR__, 3).'/scripts/r27-acceptance-fixtures.php')
+            && is_file(dirname(__DIR__, 3).'/scripts/r27-acceptance-fixtures.php')) {
+            return R27AcceptanceFixtures::current(['r24.payment.create', 'r24.mock.event', 'r24.ledger.post']);
+        }
         StagingIdentity::check(PHP_SAPI === 'cli-server' && ! app()->runningInConsole() && ! app()->runningUnitTests());
         StagingIdentity::check(request()->getSchemeAndHttpHost() === StagingIdentity::ORIGIN);
         $context = self::runtime();

@@ -143,6 +143,7 @@ class StagingP10IntegrationTest extends TestCase
             if ($originalContext !== null) {
                 app()->instance('staging.context', $originalContext);
             }
+            gc_collect_cycles();
             $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
             foreach ($iterator as $file) {
                 $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
