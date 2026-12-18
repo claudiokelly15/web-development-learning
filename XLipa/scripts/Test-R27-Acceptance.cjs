@@ -81,7 +81,7 @@ async function main(runtime,operation,authorization){
     for(const [app,outcome] of [[application,'approved'],[second,'rejected']]){
       control('grant-decision-read',chief.email,app);
       const page=await chief.browser.request(`/admin/applications/${app}/decision`);
-      control('prepare-decision',chief.email,app,...decisionReason(outcome));
+      control('prepare-decision',chief.email,app,...decisionArguments(outcome));
       control('assure-chief',chief.email,app);
       const response=await chief.browser.request(`/admin/applications/${app}/decision`,{_token:token(page)});
       assert.equal(response.status,200);
@@ -132,5 +132,8 @@ function decisionReason(outcome){
   assert.ok(['approved','rejected'].includes(outcome));
   return outcome==='rejected'?['fictional_incomplete_requirements']:[];
 }
-module.exports={client,token,capture,requireFixtures,httpDiagnostic,decisionReason};
+function decisionArguments(outcome){
+  return [outcome,...decisionReason(outcome)];
+}
+module.exports={client,token,capture,requireFixtures,httpDiagnostic,decisionReason,decisionArguments};
 if(require.main===module)main(...process.argv.slice(2)).catch(()=>{process.stderr.write('R27 acceptance stopped; preserve private evidence, do not replay mutations.\n');process.exitCode=1;});

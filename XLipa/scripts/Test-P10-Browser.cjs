@@ -29,6 +29,15 @@ async function main() {
     const browser = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], {windowsHide: true, stdio: 'ignore'});
     let socket;
     const errors = [], blocked = [], results = [];
+    let phase = 'startup';
+    // Never persist request URLs, headers, console text, DOM contents or exception messages.
+    const resourceKind = url => {
+        try {
+            const {pathname} = new URL(url);
+            return /favicon/i.test(pathname) ? 'favicon' : /logo/i.test(pathname) ? 'logo' : 'other';
+        } catch {return 'unknown';}
+    };
+    const failedResponses = [];
     try {
         const portFile = path.join(profile, 'DevToolsActivePort');
         for (let i = 0; i < 150 && !fs.existsSync(portFile); i++) await pause(100);
@@ -42,8 +51,15 @@ async function main() {
         socket.addEventListener('message', event => {
             const data = JSON.parse(event.data), item = pending.get(data.id);
             if (item) {pending.delete(data.id); clearTimeout(item.timer); data.error ? item.reject(Error(data.error.message)) : item.resolve(data.result);}
-            if (data.method === 'Runtime.exceptionThrown') errors.push('browser exception');
-            if (data.method === 'Log.entryAdded' && data.params.entry.level === 'error') errors.push(data.params.entry.source);
+            if (data.method === 'Runtime.exceptionThrown') errors.push({phase,source:'browser exception'});
+            if (data.method === 'Log.entryAdded' && data.params.entry.level === 'error') {
+                const {source,url} = data.params.entry;
+                errors.push({phase,source,kind:resourceKind(url)});
+            }
+            if (data.method === 'Network.responseReceived' && data.params.response.status >= 400) {
+                const {status,url} = data.params.response;
+                failedResponses.push({phase,status,type:data.params.type,kind:resourceKind(url)});
+            }
         });
         const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
             const id = ++serial, timer = setTimeout(() => {pending.delete(id); reject(Error('CDP timeout'));}, 30000);
@@ -59,7 +75,7 @@ async function main() {
             if (data.method !== 'Fetch.requestPaused') return;
             const request = data.params.request, url = new URL(request.url);
             const allowed = url.origin === origin && (request.method === 'GET' || (request.method === 'POST' && url.pathname === '/login'));
-            if (!allowed) blocked.push({method: request.method, origin: url.origin});
+            if (!allowed) blocked.push({phase,local:url.origin === origin,type:data.params.resourceType,kind:resourceKind(request.url)});
             command(allowed ? 'Fetch.continueRequest' : 'Fetch.failRequest', {requestId: data.params.requestId, ...(!allowed ? {errorReason: 'BlockedByClient'} : {})}).catch(() => {});
         });
         await command('Fetch.enable', {patterns: [{urlPattern: '*', requestStage: 'Request'}]});
@@ -80,30 +96,45 @@ async function main() {
         const groups = [{actor: plan.owner, pages: [['r27.reports.read', '/merchants/' + plan.merchant + '/reports'], ['r27.notifications.read', '/merchants/' + plan.merchant + '/notifications']]}];
         if (plan.chief) groups.push({actor: plan.chief, pages: [['r27.chief.reports.read', '/admin/reports']]});
         for (const group of groups) {
+            phase = group.actor === plan.owner ? 'merchant login' : 'chief login';
             assert.ok(group.actor.email.endsWith('@example.test'));
             await command('Network.clearBrowserCookies');
             await navigate('/xlipasignin.html');
             await evaluate(`(()=>{document.querySelector('input[name=email]').value=${JSON.stringify(group.actor.email)};document.querySelector('input[name=password]').value=${JSON.stringify(group.actor.password)};document.querySelector('input[name=password]').form.requestSubmit();})()`);
             await ready('/account');
             for (const [action, resource] of group.pages) {
+                phase = action;
                 grant(group.actor, action, resource);
                 await navigate(resource);
                 for (const [width, height] of [[1440,1000], [768,1024], [390,844]]) {
                     await command('Emulation.setDeviceMetricsOverride', {width,height,deviceScaleFactor:1,mobile:width < 500});
-                    const metrics = await evaluate('({width:innerWidth,scroll:document.documentElement.scrollWidth,text:document.body.innerText})');
+                    const metrics = await evaluate(`({
+                        width:innerWidth,scroll:document.documentElement.scrollWidth,text:document.body.innerText,
+                        brokenImages:[...document.images].filter(img => img.complete && !img.naturalWidth).length,
+                        oversizedIcons:[...document.querySelectorAll('nav svg, aside svg, [role="navigation"] svg, a svg, button svg')]
+                            .filter(svg => svg.getBoundingClientRect().height > 64).length
+                    })`);
                     assert.ok(metrics.scroll <= metrics.width + 1, 'No horizontal overflow');
                     assert.ok(!/Independent fictional P10 admission is unavailable|Server Error/.test(metrics.text));
                     assert.ok(!metrics.text.includes(group.actor.password));
                     const shot = await command('Page.captureScreenshot', {format:'png',captureBeyondViewport:false});
                     fs.writeFileSync(path.join(evidence, action + '-' + width + '.png'), Buffer.from(shot.data,'base64'));
-                    results.push({action,width,scroll:metrics.scroll});
+                    results.push({action,width,scroll:metrics.scroll,brokenImages:metrics.brokenImages,oversizedIcons:metrics.oversizedIcons});
                 }
             }
         }
+        phase = 'final assertions';
         assert.deepEqual(errors, []);
         assert.deepEqual(blocked, []);
+        assert.deepEqual(failedResponses, []);
+        assert.ok(results.every(row => !row.brokenImages && !row.oversizedIcons));
         fs.writeFileSync(path.join(evidence, 'qa.json'), JSON.stringify({runtime, fictional_only:true, results, errors, blocked}, null, 2));
         console.log(JSON.stringify({evidence, checks:results.length, note:'Exports/preferences are covered separately by the bounded HTTP runner; no financial or delivery action is performed'}));
+    } catch (error) {
+        fs.writeFileSync(path.join(evidence, 'qa-failed.json'),
+            JSON.stringify({runtime,fictional_only:true,phase,results,errors,blocked,failedResponses}, null, 2),
+            {flag:'wx',mode:0o600});
+        throw error;
     } finally {
         if (socket) socket.close();
         browser.kill();

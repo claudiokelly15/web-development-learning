@@ -400,7 +400,8 @@ class StagingP10IntegrationTest extends TestCase
             try {
                 self::boundaryResponse($request, $next);
                 $this->fail('Signed checkpoint did not interrupt.');
-            } catch (\LogicException $error) {
+            } catch (\Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException $error) {
+                $this->assertSame(503, $error->getStatusCode());
                 $this->assertSame('Authorized fictional checkpoint after durable begin.', $error->getMessage());
             }
             $this->assertSame('unresolved', file_get_contents($context['root'].'/workflow-command-'.$c['command'].'.outcome'));

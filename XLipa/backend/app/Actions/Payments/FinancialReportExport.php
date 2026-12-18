@@ -10,7 +10,7 @@ final class FinancialReportExport
     {
         abort_unless(count($rows) <= 40000, 422);
         $xml = static fn (string $value): string => htmlspecialchars(preg_replace('/[^\x09\x0A\x0D\x20-\x{D7FF}\x{E000}-\x{FFFD}]/u', '', $value), ENT_XML1 | ENT_QUOTES, 'UTF-8');
-        $sheet = '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="42" customWidth="1"/><col min="2" max="9" width="28" customWidth="1"/></cols><sheetData>';
+        $sheet = '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="48" customWidth="1"/><col min="2" max="2" width="48" customWidth="1"/><col min="3" max="3" width="36" customWidth="1"/><col min="4" max="4" width="48" customWidth="1"/><col min="5" max="5" width="32" customWidth="1"/><col min="6" max="6" width="48" customWidth="1"/><col min="7" max="9" width="28" customWidth="1"/></cols><sheetData>';
         foreach ($rows as $index => $row) {
             $sheet .= '<row r="'.($index + 1).'">';
             foreach (array_values($row) as $column => $value) {

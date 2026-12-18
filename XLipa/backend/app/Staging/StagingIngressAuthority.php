@@ -151,7 +151,9 @@ final class StagingIngressAuthority
         StagingIdentity::check($v['purpose'] === 'fictional-r27-after-begin' && is_int($v['expires']) && $v['expires'] > time() && $v['expires'] <= min($command['expires'], $plan['expires']));
         StagingIdentity::check(in_array($v['merchant'], $plan['merchants'], true) && in_array($v['actor'], array_column($plan['actors'], 'actor'), true));
         if ($fire) {
-            throw new \LogicException('Authorized fictional checkpoint after durable begin.');
+            throw new \Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException(
+                null, 'Authorized fictional checkpoint after durable begin.'
+            );
         }
     }
 }

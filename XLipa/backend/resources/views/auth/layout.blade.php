@@ -5,10 +5,14 @@
     <meta name="csrf-token" content="{{ csrf_token() }}"><meta name="robots" content="noindex,nofollow">
     <title>@yield('title') | XLipa</title>
     <link rel="icon" href="{{ asset('assets/xlipa-favicon.svg') }}">
+    @if(app()->bound('staging.context'))
+    <link rel="stylesheet" href="{{ asset($__env->hasSection('workspace') ? 'assets/staging-workspace.css' : 'assets/staging-account.css') }}">
+    @else
     <link rel="stylesheet" href="{{ asset('assets/xlipa-site.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/xlipa-responsive.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/xlipa-legal.css') }}">
     @hasSection('workspace')<link rel="stylesheet" href="{{ asset('assets/xlipa-dashboard.css') }}">@endif
+    @endif
     @stack('styles')
     <link rel="stylesheet" href="{{ asset('assets/xlipa-product.css') }}">
 </head>
@@ -19,7 +23,7 @@
 <a class="dash-skip" href="#workspace-content">Skip to content</a>
 <div class="product-document-shell">
     <aside class="dash-sidebar" aria-label="{{ $documentAdmin ? 'Administrative' : 'Merchant' }} workspace">
-        <a class="dash-brand" href="{{ route('home') }}"><img src="{{ asset('assets/xlipa-favicon.svg') }}" alt="" width="34" height="34"><span>XLipa<span class="dash-brand-dot">.</span></span></a>
+        <a class="dash-brand" href="{{ route('home') }}">@include('components.brand-mark')<span>XLipa<span class="dash-brand-dot">.</span></span></a>
         <div class="dash-workspace"><span class="dash-workspace-mark" aria-hidden="true">{{ $documentAdmin ? 'A' : 'M' }}</span><div><span class="dash-eyebrow">{{ $documentAdmin ? 'Platform administration' : 'Merchant workspace' }}</span><strong>{{ $documentAdmin ? 'Application review' : $documentMerchant->businessNameLabel() }}</strong></div></div>
         @if($documentAdmin)
             @include('admin.navigation')

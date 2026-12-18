@@ -21,6 +21,13 @@ for (const page of pages) {
   const dom = new JSDOM(html, { url: `http://xlipa.test/${page}`, runScripts: 'dangerously', virtualConsole });
   try {
     const { document, Event, KeyboardEvent } = dom.window;
+    if (page === 'xlipasignin.html') {
+      assert.equal(document.querySelectorAll('script').length, 1);
+      assert.ok(document.querySelector('script[defer][src="assets/xlipa-signin.js"]'));
+      assert.equal(document.querySelector('[onclick]'), null);
+      // Evaluate only the fixed local asset. Keep jsdom network loading disabled.
+      dom.window.eval(fs.readFileSync(path.join(frontend, 'assets/xlipa-signin.js'), 'utf8'));
+    }
     const toggle = document.querySelector('.burger');
     if (toggle) {
       const menu = document.querySelector('header nav');
