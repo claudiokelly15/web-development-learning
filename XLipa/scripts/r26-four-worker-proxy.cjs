@@ -22,12 +22,14 @@ function validateApi(method,url,rawHeaders,peer,merchant){
 }
 function forwardHeaders(raw){const result=[];for(let i=0;i<raw.length;i+=2){if(raw[i].toLowerCase()!=='connection')result.push(raw[i],raw[i+1]);}result.push('Connection','close');return result;}
 // Only after full admission. Workflow writes can commit before a slow response arrives.
-function workflowWrite(req){
+function extendedDeadline(req){
+  // The unfiltered merchant summary verifies the signed financial inventory.
+  if(req.method==='GET' && /^\/merchants\/[A-Za-z0-9]{26}\/reports$/.test(req.url))return true;
   return req.method==='POST' && /^\/(?:merchants\/[A-Za-z0-9]{26}\/(?:onboarding\/complete|verification\/(?:contact|request|code|identity)|applications\/integrated\/(?:submit|resolve))|admin\/applications\/[A-Za-z0-9]{26}\/decision)$/.test(req.url);
 }
 function dispatch(port,req,body,onResponse,onError,transport=http.request){
   assert.ok(PORTS.includes(port));assert.ok(Buffer.isBuffer(body));
-  const outgoing=transport({host:'127.0.0.2',port,method:req.method,path:req.url,headers:forwardHeaders(req.rawHeaders),agent:false,timeout:workflowWrite(req)?20000:10000,maxHeaderSize:16384},onResponse);
+  const outgoing=transport({host:'127.0.0.2',port,method:req.method,path:req.url,headers:forwardHeaders(req.rawHeaders),agent:false,timeout:extendedDeadline(req)?20000:10000,maxHeaderSize:16384},onResponse);
   outgoing.once('timeout',()=>outgoing.destroy(Object.assign(Error('Owned upstream timeout'),{code:'XLIPA_UPSTREAM_TIMEOUT'})));
   outgoing.on('error',onError);outgoing.end(body);return outgoing;
 }
@@ -171,7 +173,7 @@ if(require.main===module){
       let current;try{if(!req.url.startsWith('/fictional-api/'))current=runtimeContext(runtime);}catch{}
       const bodyDenied=validate(req.method,req.url,req.rawHeaders,req.socket.remoteAddress,merchant,current,body);
       if(bodyDenied){reject(bodyDenied);finish(bodyDenied,port);return;}
-      if(workflowWrite(req)){
+      if(extendedDeadline(req)){
         clearTimeout(timer);
         const remaining=25000-(Date.now()-start);
         if(remaining<=0){deadline();return;}

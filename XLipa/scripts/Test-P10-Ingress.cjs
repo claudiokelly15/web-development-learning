@@ -186,7 +186,10 @@ try{
   for(const name of fs.readdirSync(temporary)){assert.ok(['fixture-pdf.bin','fixture-pdf.json'].includes(name));fs.unlinkSync(path.join(temporary,name));}fs.rmdirSync(temporary);
 }
 const submissionPath=`/merchants/${merchant}/applications/integrated/submit`;
+const summaryPath='/merchants/'+merchant+'/reports';
 for(const [method,url,timeout] of [
+  ['GET',summaryPath,20000],['POST',summaryPath,10000],['GET',summaryPath+'?x',10000],
+  ['GET',summaryPath+'/export/pdf',10000],['GET','/admin/reports',10000],['GET','/merchants/x/reports',10000],
   ['POST',submissionPath,20000],['GET',submissionPath,10000],['POST',submissionPath+'?x',10000],['POST',base+'/links',10000],
   ['POST','/merchants/'+merchant+'/verification/request',20000],['POST','/admin/applications/'+merchant+'/decision',20000],
   ['POST','/merchants/'+merchant+'/verification/unknown',10000],['POST','/merchants/'+merchant+'/notifications/preferences',10000],

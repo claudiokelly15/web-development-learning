@@ -1,6 +1,40 @@
 # R2.7 source implementation and isolated review — 11 December 2026
 
-## Active recovery checkpoint — 17 December 2026
+## Recovery and ordinary-web acceptance — 21 December 2026
+
+Baseline b14a7c8. R2.7 remains in progress. Accepted core estimate stays at approximately 70% (+0 points). Preserve the operational, provider, public-access and deployment NO-GO. The entries below this section are historical.
+
+The 18 December lab expired on 19 December at 04:53:09 EAT. Windows ownership matched. Offline signature checks covered the manifest, ingress, P10 program, certified fixture and interruption on release `5041b9f7ffafdba7765fd16a646e88911666bace3cef9a669d68d227aecb5e20`. All 43 claims had outcomes. The sole unresolved preference command matched the signed checkpoint. The command inventory digest was `c19c1b66f50ee6a29f17c34eebef2b993908520b432531e85a1c98558f964c73`. No expired runtime was started.
+
+Preserved the recovered approval and rejection, certified financial chain, nine HTTP artifacts (all hashes matched), nine browser checks, 31 frontend checks, five fictional notification receipts and four preference modes. Original bootstrap, onboarding, first browser and interruption exits were 1. The decision recovery, browser UI, modes, recorder, restart and denial exits were 0. The old interruption does not establish corrected 503 behavior.
+
+The fresh private copy matched source release `bfff6d871153be9a8c92eb0d033a319f1d81a666b6a66711fa0b5482b4b3c6b0`. Initial worker health timed out (bootstrap exit 1). The owned single router remained with zero claims. The subsequent Workers log recorded verified handoff. Its waiting parent was stopped after the child exited. There is no handoff exit marker. Independent inspection exited 0.
+
+R2.6 isolated proxy regression passed seven synthetic reads with five fake dispatches. It distinguishes capacity rejection, upstream errors, timeout and rate limiting. Historical failure attribution and full-quota ordinary acceptance remain open. Keep the quota runner off the owner lab.
+
+### Ordinary web on bfff6d87
+
+Onboarding, P10 enablement and interruption exited 0. Sequential proxy request 51 returned 503 through worker port 18765 within the signed checkpoint window. The signed preference claim remained unresolved. RestartWorkers logged success with four new workers and the same proxy. The process wrapper returned no restart exit code. Request 55 returned 403 through port 18765 after expiry, followed by a successful notification read. This denial alone cannot isolate replay protection from expiry. The before and after command digests both equaled `f5e9e1eb77105a94323161b33fa2c5cc55624514cdd593193facacd8c10dcd23` across 14 completed and one unresolved command. The offline verifier initially rejected Windows separators, then the listener event. It now validates the listener separately and compares only the sequential acceptance prefix.
+
+The independent owner fixture used a new store and nine new command IDs checked against the archived plan. Destination, authorization, preparation, both sweeps, payout, certification and verification exited 0. Confirmed and settled amounts were each 12,500 TZS with 2,500 TZS paid out. Five pending fictional deliveries were verified. Final count was 25 completed and the same one unresolved. All role launchers and sign-in succeeded. Merchant notifications, Chief reports and Staff workspace returned 200. Staff access to Chief reports returned 403.
+
+Merchant reports returned 502 twice. Proxy events 60 and 71 recorded upstream timeouts on ports 18766 and 18765 after 11,493 and 11,713 ms end-to-end. The underlying cost remains undiagnosed. The lab was stopped with stores retained. These failures remain separate from historical R2.6.
+
+### Report deadline release
+
+Release `5c74878c7116a67df36e8830afd60b151c0aca02c0f228c0dc0dd991b4d67255` extends only the exact unfiltered merchant report GET to the existing 20-second upstream and 25-second overall allowance. The original receipt deadline, four slots, API, exports, other reports and retry policy are unchanged. Test-P10-Ingress passed 264 cases including 73 historical, 19 fake dispatches, no listeners or network connections. The separate R2.6 proxy regression passed. Fresh signed bootstrap exited 0.
+
+### Final recovery and handoff on 5c74878c
+
+Onboarding with both decisions, P10 enablement, interruption, four-worker restart and replay denial all exited 0. The same proxy served four replacement worker identities. Request 51 returned 503 and request 55 returned 403 through port 18765 before signed expiry. Request 56 returned 200. The private before.json and after.json recorded the identical command inventory digest `58900da9044cc29dc2b94706485f2d0e21e9691ae1c8de1b8dcc960ef9a6a88f` and checkpoint digest `0730a447a37117ef68f62d048fdbea991511499128188db8a21e632b0e6a0289`. All 14 completed commands and the unresolved preference command were preserved.
+
+Fresh fixture command IDs were checked against both previous plans before execution. Destination, authorization, preparation, advice sweep, payout, reconciliation sweep, certification and verification exited 0. Signed totals were 12,500 TZS confirmed, 12,500 settled and 2,500 paid out. Five new fictional deliveries are pending. After the fixture, scripts/Test-R27-Recovery.php verified 25 completed outcomes and the same unresolved checkpoint. Inventory digest `c10ef1280f9872c385b41e49815cb34e28cb16d3ee7b71e9ca1d6e88255bad69`.
+
+Private owner instructions are in XLIPA_OWNER_TESTING.md. Sign-in returned 200, logins returned 302, Merchant reports and notifications, Chief dashboard and Staff workspace returned 200. Merchant report request 59 took 22,115 ms. Staff received 403 on Chief reports. The initial Chief launcher health inspection timed out. Later inspections passed. Chief report requests 63 and 70 returned 502 after upstream timeouts on ports 18765 and 18764. Successful launcher or client exits do not certify these responses. The separate Chief dashboard returned 200.
+
+R2.7 final acceptance remains withheld. Manual owner review, Chief report reliability, independent R2.6 full quota and consolidated R2.8 through R7 remain open. Do not substitute historical browser, export, receipt, preference-mode or comprehensive results for fresh release acceptance. Core estimate remains approximately 70% (+0 points).
+
+## Historical recovery checkpoint — 17 December 2026
 
 The owner's Master Autonomous Pre-Selcom Completion Directive approves the three paths below and provider-independent work through R7. Earlier per-stage review stops are historical. Use only disposable local staging. No operational stores, live providers, public access, commit, push or deployment.
 

@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory)][ValidatePattern('^XLipaLab-[a-f0-9]{32}$')][string]$Lab,
     [Parameter(Mandatory)][ValidatePattern('^run-[a-f0-9]{32}$')][string]$Runtime,
-    [ValidateSet('Inspect','Merchant','Chief','Staff','Stop')][string]$Operation='Inspect'
+    [ValidateSet('Inspect','Merchant','Chief','Staff','Stop','Review','CheckReview')][string]$Operation='Inspect'
 )
 # No password output, financial grants, fixture creation or automatic restart.
 Set-StrictMode -Version Latest
@@ -25,7 +25,7 @@ if (!$acl.AreAccessRulesProtected -or $acl.Owner -ne $identity.Name) { throw 'Pr
 foreach ($rule in $acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])) {
     if ($rule.AccessControlType -eq 'Allow' -and $rule.IdentityReference.Value -notin @($identity.User.Value,'S-1-5-18')) { throw 'Unexpected lab access' }
 }
-foreach ($file in 'R26-Four-Worker.ps1','Start-R27-Ingress.ps1','staging-control.php','p10-control.php','r27-acceptance-fixtures.php') {
+foreach ($file in 'R26-Four-Worker.ps1','Start-R27-Ingress.ps1','staging-control.php','p10-control.php','r27-acceptance-fixtures.php','Test-R27-Acceptance.cjs','r26-four-worker-proxy.cjs') {
     $target=Join-Path $scripts $file
     Assert-ReviewPath $target
     if ((Get-FileHash $target).Hash -ne (Get-FileHash (Join-Path $PSScriptRoot $file)).Hash) { throw 'Control version mismatch' }
@@ -43,6 +43,12 @@ $status=& $php @options "$scripts/staging-control.php" ingress-status $Runtime
 if ($LASTEXITCODE) { throw 'Signed status denied' }
 $plan=$status | ConvertFrom-Json
 if ($plan.phase -cne 'p10' -or $plan.runtime -cne $Runtime -or $plan.generation -cne $Runtime -or $plan.origin -cne 'http://127.0.0.2:18762') { throw 'Wrong review scope' }
+if ($Operation -in 'Review','CheckReview') {
+    foreach ($actor in $plan.actors) { Assert-ReviewPath (Join-Path $run "account-$($actor.actor).json") }
+    & "$HOME/.config/herd/bin/nvm/v26.13.0/node.exe" "$PSScriptRoot/OwnerReview.cjs" $Lab $Runtime $Operation
+    if ($LASTEXITCODE) { throw 'Owner review closed without a complete check' }
+    return
+}
 Write-Output "Sign in at $($plan.origin)/xlipasignin.html before $([DateTimeOffset]::FromUnixTimeSeconds($plan.expires).ToLocalTime())"
 if ($Operation -eq 'Inspect') { return }
 $result=& $php @options "$scripts/r27-acceptance-fixtures.php" $Runtime verify
@@ -58,6 +64,7 @@ $account=Get-Content -Raw -LiteralPath $path | ConvertFrom-Json
 if ($account.actor -ne $actor.actor -or $account.merchant -cne $actor.merchant -or $account.email -cnotmatch '^[a-z0-9-]+@example\.test$') { throw 'Identity mismatch' }
 Write-Output "Private sign-in file (open locally only) $path"
 if ($Operation -eq 'Staff') { Write-Output "$($plan.origin)/admin/staff"; return }
+if ($Operation -eq 'Chief') { Write-Output "Chief dashboard $($plan.origin)/admin/chief" }
 $merchant=$fixture.merchant
 $pages=if ($Operation -eq 'Chief') {
     @{'r27.chief.reports.read'='/admin/reports'}

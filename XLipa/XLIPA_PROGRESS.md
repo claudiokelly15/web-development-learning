@@ -1,4 +1,8 @@
-# XLipa progress · 18 December 2026
+# XLipa progress · 21 December 2026
+
+Ordinary-web 503 mapping and unexpired post-restart 403 denial verified on release 5c74878c. See XLIPA_RECOVERY_CHECKPOINT.md for the private owner session. Prior financial, HTTP, browser, frontend, recorder and preference evidence remains historical. Keep accepted completion at approximately 70% (+0 points). R2.6 full quota requires a separate generation on the same fixed ports. No concurrent quota testing during owner review. R2.8 and R3–R7 remain open. Operational activation, live services, Selcom and deployment remain NO-GO.
+
+## Historical progress · 18 December 2026
 
 Core estimate 70% → 70% (+0 points). R2.7 is active. R2.6 remains deferred. See XLIPA_RECOVERY_CHECKPOINT.md before execution.
 

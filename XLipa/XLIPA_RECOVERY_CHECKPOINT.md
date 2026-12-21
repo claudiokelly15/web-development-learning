@@ -1,4 +1,14 @@
-# Recovery · 18 December 2026
+# Recovery · 21 December 2026
+
+Latest private lab XLipaLab-b437a05b973b45f6823cd08e2f0f0ca7, run-75842bd0f0604f5af5d3c61e9d1723ce. Signed expiry 22 December 2026 at 04:30:09 EAT. Release `5c74878c7116a67df36e8830afd60b151c0aca02c0f228c0dc0dd991b4d67255`. Inspect through scripts/Review-LocalStaging.ps1 before owner use. Never use an expired generation. See XLIPA_OWNER_TESTING.md. Keep all private files outside OneDrive.
+
+Bootstrap, onboarding, enable, interruption, restart and replay exited 0. Request 51 returned 503 and request 55 returned 403 after all four workers changed, both before checkpoint expiry. Notification read 56 returned 200. Compare .recovery/before.json and after.json in the private lab. All 14 completed and one unresolved outcome were preserved. Never replay that preference command or any fixture step. Inspect native .begin, .exit and signed outcomes before further work.
+
+Fixture preparation through certification and verification exited 0. Five fictional deliveries pending. Final integrity check counted 25 completed and the original unresolved preference command. No replay. Sign-in, Merchant reports and notifications, Chief dashboard and Staff workspace returned 200. Staff access to Chief reports returned 403. Chief report requests 63 and 70 timed out upstream with 502. One Chief launcher health inspection timed out before a later success. Preserve the dedicated owner session on the fixed ports. Do not run quota against it.
+
+Previous lab ending 90e47 stopped with stores preserved. The 18 December lab expired and was checked offline only. The consolidated report distinguishes the releases. Never rerun the old directions below.
+
+# Historical recovery · 18 December 2026
 
 ## Latest execution
 
