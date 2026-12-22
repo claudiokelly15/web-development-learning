@@ -1,4 +1,14 @@
-# Recovery · 21 December 2026
+# Recovery · 22 December 2026
+
+The 21 December session expired. Never relaunch it. Offline archive-web verification passed for the signed release below, with 25 completed and one unresolved. The recorded interruption and denial both preceded checkpoint expiry. Preserve the entire lab.
+
+New private owner copy XLipaLab-26ab8cb6d0c2419b8c4df9dd318bf045, run-e63c0bb0f4792766797c6ea305dc462c, same release, expires 23 December 2026 at 07:24:58 EAT. Initial worker health timeout rolled back to single. Workers handoff recovered and independent inspection exited 0. Onboarding started once. Inspect the private .recovery markers, signed plan, native results and claim/outcome pairs before any continuation. Never repeat onboarding, a fixture step or the interruption drill. Keep quota testing separate.
+
+Onboarding exited 0 with 14 completed. The new fixture store and nine IDs differed from the previous generation. Enable, P10 transition, destination, authorization, custody inspection, prepare, advice grant and execution, payout, reconciliation grant and execution, certify, verify and owner integrity exited 0. The final owner inventory is 25 completed, zero unresolved, digest `3a0cd3ec38371e5213525dc94c220d6e2c3d262e6fec7a3eb0a019078f492361`. Do not replay any step. The bootstrap wrapper failed without an exit marker and workers.exit was empty. Subsequent signed inspection passed independently. See reviewcheck.log, reviewcheck.err and reviewcheck.exit in the private .recovery directory.
+
+CheckReview and postreview exited 0. All 14 pages returned 200 and the owner command digest was unchanged. Keep the fixed loopback ports reserved for this owner session until review ends or the generation expires. Use only XLIPA_OWNER_TESTING.md. Next exclusive port use requires verified ownership and shutdown, retained stores and an independent generation. Never run quota against this lab.
+
+# Historical recovery · 21 December 2026
 
 Latest private lab XLipaLab-b437a05b973b45f6823cd08e2f0f0ca7, run-75842bd0f0604f5af5d3c61e9d1723ce. Signed expiry 22 December 2026 at 04:30:09 EAT. Release `5c74878c7116a67df36e8830afd60b151c0aca02c0f228c0dc0dd991b4d67255`. Inspect through scripts/Review-LocalStaging.ps1 before owner use. Never use an expired generation. See XLIPA_OWNER_TESTING.md. Keep all private files outside OneDrive.
 

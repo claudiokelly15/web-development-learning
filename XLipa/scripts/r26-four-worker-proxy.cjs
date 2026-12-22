@@ -60,7 +60,7 @@ function verifyPlan(envelope,manifestEnvelope,trust,pins,now=Math.floor(Date.now
   for(const key of ['namespace','issuer','runtime','generation','release','origin','store','headers','schemas'])assert.deepEqual(v[key],m[key]);
   assert.match(v.release,/^[a-f0-9]{64}$/);assert.match(v.store,/^[a-f0-9]{32}$/);assert.match(v.id,/^[a-f0-9]{32}$/);
   assert.deepEqual(v.pins,pins);assert.ok(Number.isInteger(v.issued)&&Number.isInteger(v.expires)&&v.issued<=now&&v.expires>now&&v.expires<=m.expires&&v.expires-v.issued<=28800);
-  assert.ok(m.issued<=now&&m.expires>now&&m.expires-m.issued<=28800);assert.ok(['bootstrap','onboarding','p10'].includes(v.phase));
+  assert.ok(m.issued<=now&&m.expires>now&&m.expires-m.issued<=28800);assert.ok(['bootstrap','onboarding','p10','quota'].includes(v.phase));
   assert.ok(Array.isArray(v.merchants)&&v.merchants.length===2&&new Set(v.merchants).size===2);for(const id of v.merchants)assert.match(id,ULID);
   assert.ok(Array.isArray(v.applications)&&v.applications.length<=4&&new Set(v.applications).size===v.applications.length);for(const id of v.applications)assert.match(id,ULID);
   assert.ok(Array.isArray(v.actors)&&v.actors.length===4&&new Set(v.actors.map(a=>a.actor)).size===4);
@@ -68,7 +68,7 @@ function verifyPlan(envelope,manifestEnvelope,trust,pins,now=Math.floor(Date.now
   assert.deepEqual(v.actors.map(a=>a.role).sort(),['admin','chief_admin','merchant','merchant']);assert.equal(new Set(v.actors.filter(a=>a.role==='merchant').map(a=>a.merchant)).size,2);
   const result=JSON.parse(JSON.stringify(v));const freeze=value=>{if(value&&typeof value==='object'){for(const child of Object.values(value))freeze(child);Object.freeze(value);}return value;};contexts.add(result);return freeze(result);
 }
-function runtimeContext(runtime){
+function runtimeContext(runtime, asynchronous=false){
   assert.match(runtime,/^run-[a-f0-9]{32}$/);const root=plain(path.join(__dirname,'.staging',runtime));
   for(const deny of ['retired','financial-provision.failed','workflow-provision.failed','r27-ingress.revoked'])assert.ok(!fs.existsSync(path.join(root,deny)));
   const trust=read(path.join(__dirname,'.staging','issuer-public.json'));
@@ -77,8 +77,13 @@ function runtimeContext(runtime){
   const pins={};for(const file of ['scripts/r26-four-worker-proxy.cjs','scripts/Start-R27-Ingress.ps1','scripts/R26-Four-Worker.ps1','scripts/staging-control.php','scripts/r27-acceptance-fixtures.php','scripts/Test-R27-Acceptance.cjs'])pins[file]=crypto.createHash('sha256').update(fs.readFileSync(plain(path.join(__dirname,'..',file)))).digest('hex');
   const v=verifyPlan(envelope,manifest,trust,pins);assert.equal(v.runtime,runtime);assert.equal(manifest.value.root,root.replaceAll('\\','/'));
   // Independent PHP current-release, store-identity and revocation validation; no network or business execution.
-  const checked=JSON.parse(cp.execFileSync(PHP,[...PHP_OPTIONS,path.join(__dirname,'staging-control.php'),'ingress-status',runtime],{encoding:'utf8',timeout:10000,maxBuffer:1048576,stdio:['ignore','pipe','pipe']}));
-  assert.deepEqual(checked,envelope.value);return v;
+  const args=[...PHP_OPTIONS,path.join(__dirname,'staging-control.php'),'ingress-status',runtime];
+  const options={encoding:'utf8',timeout:10000,maxBuffer:1048576,windowsHide:true,stdio:['ignore','pipe','pipe']};
+  const confirm=output=>{assert.deepEqual(JSON.parse(output),envelope.value);return v;};
+  if(!asynchronous)return confirm(cp.execFileSync(PHP,args,options));
+  return new Promise((resolve,reject)=>{
+    cp.execFile(PHP,args,options,(error,stdout)=>error?reject(error):resolve(stdout));
+  }).then(confirm);
 }
 function flat(raw){
   const result=Object.create(null);if(raw==='')return result;
@@ -98,6 +103,14 @@ function dates(q){
 }
 function webRoute(method,p,q,plan){
   if(plan.phase==='bootstrap'){assert.equal(method,'GET');assert.equal(p,'/staging/status');fields(q,[]);return [];}
+  if(plan.phase==='quota'){
+    fields(q,[]);
+    if(method==='GET'&&['/xlipasignin.html','/account','/staging/status'].includes(p))return [];
+    assert.equal(method,'POST');
+    if(p==='/login')return ['_token','email','password'];
+    assert.equal(p,'/merchants/'+plan.merchants[0]+'/developer-products/credentials');
+    return ['_token','scopes[]','expires_at'];
+  }
   const commonGet=['/xlipasignin.html','/account','/staging/status','/admin/staff','/admin/chief'];
   if(method==='GET'&&commonGet.includes(p)){fields(q,[]);return [];}
   if(method==='POST'&&['/login','/logout'].includes(p)){fields(q,[]);return p==='/login'?['_token','email','password','remember']:['_token'];}
@@ -136,7 +149,19 @@ function validate(method,url,rawHeaders,peer,merchant,context,body){
     const length=h.get('content-length');if(length!==undefined)assert.match(length,/^(?:0|[1-9][0-9]*)$/);if(Number(length||0)>4096)return 413;
     if(method==='GET'){assert.equal(Number(length||0),0);assert.ok(!h.has('content-type'));}
     else{if(length===undefined)return 411;assert.equal(h.get('origin'),ORIGIN);assert.ok(['application/x-www-form-urlencoded','application/x-www-form-urlencoded; charset=UTF-8'].includes(h.get('content-type')));}
-    if(body!==undefined){assert.ok(Buffer.isBuffer(body));assert.equal(body.length,Number(length||0));if(method==='POST'){const text=new TextDecoder('utf-8',{fatal:true}).decode(body),input=flat(text);fields(input,allowed);if(p.endsWith('/notifications/preferences'))assert.ok(['individual','daily','weekly','off'].includes(input.mode));}}
+    if(body!==undefined){
+      assert.ok(Buffer.isBuffer(body));assert.equal(body.length,Number(length||0));
+      if(method==='POST'){
+        const text=new TextDecoder('utf-8',{fatal:true}).decode(body);
+        if(context.phase==='quota'&&allowed.includes('scopes[]')){
+          // Only the canonical single read scope emitted by the quota runner.
+          assert.match(text,/^_token=[A-Za-z0-9]{40}&scopes%5B%5D=links%3Aread&expires_at=[0-9]{13}$/);
+        }else{
+          const input=flat(text);fields(input,allowed);
+          if(p.endsWith('/notifications/preferences'))assert.ok(['individual','daily','weekly','off'].includes(input.mode));
+        }
+      }
+    }
     return 0;
   }catch{return 403;}
 }
@@ -151,26 +176,30 @@ if(require.main===module){
   const root=path.join(__dirname,'.staging',runtime);assert.equal(fs.lstatSync(root).isSymbolicLink(),false);
   const initial=runtimeContext(runtime);
   const merchant=initial.merchants[0];assert.match(merchant,/^[A-Za-z0-9]{26}$/);
-  const log=path.join(root,'multi-proxy-'+process.pid+'.jsonl');let active=0,serial=0,cursor=0;
+  const log=path.join(root,'multi-proxy-'+process.pid+'.jsonl');let serial=0;
+  const available=[...PORTS];
   const record=value=>fs.appendFileSync(log,JSON.stringify(auditRecord(value))+'\n');
-  const server=http.createServer({maxHeaderSize:16384,insecureHTTPParser:false,requestTimeout:15000,headersTimeout:15000},(req,res)=>{
+  const server=http.createServer({maxHeaderSize:16384,insecureHTTPParser:false,requestTimeout:15000,headersTimeout:15000},async(req,res)=>{
     const id=++serial,start=Date.now();let upstream,done=false,timer;
-    const finish=(status,port=null)=>{if(done)return;done=true;clearTimeout(timer);active--;record({id,start,end:Date.now(),status,port});};
+    const finish=(status,port=null)=>{if(done)return;done=true;clearTimeout(timer);available.push(worker);record({id,start,end:Date.now(),status,port});};
     const reject=status=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','Connection':'close'});res.end('{"status":"test_ingress_denied"}');};
-    let context;try{if(!req.url.startsWith('/fictional-api/'))context=runtimeContext(runtime);}catch{}
-    const denied=validate(req.method,req.url,req.rawHeaders,req.socket.remoteAddress,merchant,context);
-    if(denied){req.resume();reject(denied);record({id,start,end:Date.now(),status:denied,port:null});return;}
-    if(active>=4){req.resume();reject(503);record({id,start,end:Date.now(),status:503,port:null});return;}
-    active++;const port=PORTS[cursor++%4],chunks=[];let bytes=0;
+    if(!available.length){req.resume();reject(503);record({id,start,end:Date.now(),status:503,port:null});return;}
+    const worker=available.shift(),port=worker,chunks=[];let bytes=0;
     const deadline=()=>{if(done)return;finish(504,port);upstream?.destroy();if(!res.headersSent)reject(504);else res.destroy();};
     timer=setTimeout(deadline,15000);
     res.on('close',()=>{if(!res.writableFinished){upstream?.destroy();finish(499,port);}});
     req.on('aborted',()=>{upstream?.destroy();finish(400,port);});
+    const web=!req.url.startsWith('/fictional-api/');
+    let context;try{if(web)context=await runtimeContext(runtime,true);}catch{}
+    if(done)return;
+    const denied=validate(req.method,req.url,req.rawHeaders,req.socket.remoteAddress,merchant,context);
+    if(denied){req.resume();reject(denied);finish(denied);return;}
     req.on('data',chunk=>{bytes+=chunk.length;if(bytes>4096){reject(413);finish(413,port);req.destroy();}else chunks.push(chunk);});
-    req.on('end',()=>{
+    req.on('end',async()=>{
       if(done)return;const body=Buffer.concat(chunks);
       if(body.length!==Number(req.headers['content-length']||0)){reject(400);finish(400,port);return;}
-      let current;try{if(!req.url.startsWith('/fictional-api/'))current=runtimeContext(runtime);}catch{}
+      let current;try{if(web)current=await runtimeContext(runtime,true);}catch{}
+      if(done)return;
       const bodyDenied=validate(req.method,req.url,req.rawHeaders,req.socket.remoteAddress,merchant,current,body);
       if(bodyDenied){reject(bodyDenied);finish(bodyDenied,port);return;}
       if(extendedDeadline(req)){

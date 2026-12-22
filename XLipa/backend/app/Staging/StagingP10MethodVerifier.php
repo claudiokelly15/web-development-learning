@@ -14,9 +14,8 @@ final class StagingP10MethodVerifier implements MethodAttestationVerifier
 
     public function __construct()
     {
-        $c = StagingP10Authority::current();
+        [$c, $context] = StagingP10Authority::currentWithContext();
         StagingIdentity::check(in_array($c['action'], ['r27.reports.read', 'r27.reports.export'], true));
-        $context = StagingP10Authority::runtime();
         $program = StagingIdentity::verified(StagingIdentity::read($context['root'].'/r27-program.json'), $context['public']);
         StagingIdentity::check(isset($program['method']));
         $this->metadata = self::metadata(StagingIngressAuthority::canonical($context['root'].'/r27-method.json'), $context, $context['public'], $c['merchant']);
@@ -50,9 +49,8 @@ final class StagingP10MethodVerifier implements MethodAttestationVerifier
 
     public function verify(string $body, string $signature, int $now): array
     {
-        $c = StagingP10Authority::current();
+        [$c, $context] = StagingP10Authority::currentWithContext();
         StagingIdentity::check(in_array($c['action'], ['r27.reports.read', 'r27.reports.export'], true));
-        $context = StagingP10Authority::runtime();
         $current = self::metadata(StagingIngressAuthority::canonical($context['root'].'/r27-method.json'), $context, $context['public'], $c['merchant']);
         StagingIdentity::check($current === $this->metadata);
         $facts = MethodAttestationProtocol::verify($body, $signature, $now, $this->key);

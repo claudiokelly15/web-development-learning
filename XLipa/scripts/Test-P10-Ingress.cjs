@@ -145,6 +145,16 @@ check('missing POST framing',validateIngress('POST','/login',[...headers,'Origin
 check('oversized web body',validateIngress('POST','/login',[...headers,'Origin',manifest.origin,'Content-Type','application/x-www-form-urlencoded','Content-Length','4097'],'127.0.0.1',merchant,ctx),413);
 check('unsupported content type',validateIngress('POST','/login',[...headers,'Origin',manifest.origin,'Content-Type','application/json','Content-Length','2'],'127.0.0.1',merchant,ctx,Buffer.from('{}')),403);
 check('bootstrap only status',web('GET','/account',undefined,[],context({...plan,phase:'bootstrap'})),403);
+const quotaContext=context({...plan,phase:'quota'});
+const issuePath=mainBase+'/developer-products/credentials';
+const issueBody=new URLSearchParams({_token:'a'.repeat(40),'scopes[]':'links:read',expires_at:String(Date.now()+3600000)}).toString();
+check('signed quota read credential',web('POST',issuePath,issueBody,[],quotaContext),0);
+check('no issuance in P10',web('POST',issuePath,issueBody),403);
+check('no cross-tenant quota issuance',web('POST',issuePath.replace(merchant,merchants[1]),issueBody,[],quotaContext),403);
+check('quota cannot read reports',web('GET',mainBase+'/reports',undefined,[],quotaContext),403);
+for(const invalid of [issueBody+'&scopes%5B%5D=links%3Aread',issueBody.replace('read','write'),issueBody.replace('%5B%5D',''),issueBody+'&x=1']){
+  check('reject invalid quota form',web('POST',issuePath,invalid,[],quotaContext),403);
+}
 check('bootstrap health',web('GET','/staging/status',undefined,[],context({...plan,phase:'bootstrap'})),0);
 check('onboarding cannot P10',web('GET',mainBase+'/reports',undefined,[],context({...plan,phase:'onboarding'})),403);
 for(const patch of [{purpose:'other'},{runtime:'run-'+'f'.repeat(32)},{generation:'run-'+'f'.repeat(32)},{release:'f'.repeat(64)},{store:'f'.repeat(32)},{issuer:'other'},{origin:'https://example.test'},{expires:now-1},{issued:now+1},{pins:{}},{actors:[]},{merchants:[merchant]},{phase:'operational'},{extra:true}]){

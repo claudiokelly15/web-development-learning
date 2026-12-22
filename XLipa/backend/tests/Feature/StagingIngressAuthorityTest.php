@@ -224,6 +224,10 @@ PHP;
         StagingIngressAuthority::transition(['phase' => 'bootstrap', 'actors' => $actors], $actors, 'onboarding');
         StagingIngressAuthority::transition(['phase' => 'onboarding', 'actors' => $actors], $actors, 'onboarding');
         StagingIngressAuthority::transition(['phase' => 'onboarding', 'actors' => $actors], $actors, 'p10');
+        StagingIngressAuthority::transition(['phase' => 'onboarding', 'actors' => $actors], $actors, 'quota');
+        foreach (['bootstrap', 'p10', 'quota'] as $phase) {
+            $this->denies(fn () => StagingIngressAuthority::transition(['phase' => $phase, 'actors' => $actors], $actors, 'quota'));
+        }
         $this->addToAssertionCount(4);
         $this->denies(fn () => StagingIngressAuthority::transition(null, $actors, 'onboarding'));
         $this->denies(fn () => StagingIngressAuthority::transition(['phase' => 'bootstrap', 'actors' => $actors], $actors, 'p10'));

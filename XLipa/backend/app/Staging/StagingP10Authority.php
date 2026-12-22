@@ -192,6 +192,14 @@ final class StagingP10Authority
 
     public static function current(): array
     {
+        return self::currentWithContext()[0];
+    }
+
+    /** Return the exact runtime verified for this admission. Never cache across checks.
+     * @return array{0: array, 1: array}
+     */
+    public static function currentWithContext(): array
+    {
         $cli = PHP_SAPI === 'cli' && app()->bound('r27.custodian.command');
         StagingIdentity::check($cli || (PHP_SAPI === 'cli-server' && ! app()->runningInConsole() && ! app()->runningUnitTests() && request()->getSchemeAndHttpHost() === StagingIdentity::ORIGIN));
         $context = self::runtime();
@@ -209,7 +217,7 @@ final class StagingP10Authority
         }
         (new StagingCapability($context))->authorize($envelope, $user->id, $c['merchant'], $c['action'], $c['resource'], $c['version'], $c['command'], false);
 
-        return $c;
+        return [$c, $context];
     }
 
     public static function allowsOperation(string $operation): bool

@@ -277,9 +277,15 @@ class AdminWorkspaceTest extends TestCase
         if ($role === 'chief_admin') {
             $allowed[] = route('admin.applications');
             $allowed[] = route('admin.reports');
+            foreach (['admin.applications', 'admin.reports'] as $destination) {
+                $this->assertSame(1, $document->query('//section[@aria-labelledby="availability-title"]//a[@href="'.route($destination).'"]')->length);
+            }
+            $this->assertStringContainsString('Reports require a separately authorized merchant scope', $html);
             $this->assertSame(1, $document->query('//nav[@aria-label="Administrative navigation"]//a[@href="'.route('admin.applications').'"]')->length);
         } else {
             $this->assertSame(0, $document->query('//a[@href="'.route('admin.applications').'"]')->length);
+            $this->assertSame(0, $document->query('//a[@href="'.route('admin.reports').'"]')->length);
+            $this->assertStringContainsString('Your Staff Admin role does not include financial reporting', $html);
         }
         foreach ($document->query('//a[@href]') as $anchor) {
             $this->assertContains($anchor->getAttribute('href'), $allowed);

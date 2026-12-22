@@ -39,9 +39,29 @@ async function preflight(){
   saveResult('preflight',{status:'PASS',runtime:state.runtime,checks:evidence.length,evidence,protocol,intervals,workerIntervals:last,cpu,processes:m,credentialsIssued:0,proxyLogContainsSentinels:false});
 }
 async function prepare(){
+  topology('Inspect');multiState();
+  assert.equal(inspect().credentials.length,0,'Prior credential issuance found');
+  fs.writeFileSync(path.join(root,'quota-preparation.begin'),String(Date.now()),{flag:'wx',mode:0o600});
   const pre=JSON.parse(fs.readFileSync(evidencePath('preflight.json')));assert.equal(pre.status,'PASS');assert.equal(pre.runtime,state.runtime);
   const browser=new Browser();await browser.login(owner);const staffBrowser=new Browser();await staffBrowser.login(staff);const accountBefore=await staffBrowser.get('/account');check(accountBefore.text.includes(staff.email),'Unrelated browser starts as Staff');
-  const issued=[];for(let n=0;n<4;n++){const input={scopes:n===3?['links:read']:['links:read','links:write','payments:read'],expires_at:String(Date.now()+3600000)};grant(owner,{action:'r26.credentials.issue',resource:base+'/credentials',method:'POST',input});const response=await browser.post(base+'/credentials',{_token:browser.csrf,...input});check(response.status===200,'Separately admitted quota credential '+n+' issued after preflight');const credential=JSON.parse(response.text);secrets.push(credential.token);const admissions=[];for(let i=0;i<4;i++){const admission=grant(owner,{action:'r26.api.links.read',resource:apiBase+'/links',method:'GET',raw:'',idempotency:'',credential:credential.id});assert.equal(JSON.parse(Buffer.from(admission.admission,'base64')).value.command,null);admissions.push(admission.admission);}issued.push({...credential,admissions});}
+  const issued=[];
+  for(let n=0;n<3;n++){
+    const input={scopes:['links:read'],expires_at:String(Date.now()+3600000)};
+    grant(owner,{action:'r26.credentials.issue',resource:base+'/credentials',method:'POST',input});
+    const response=await browser.post(base+'/credentials',{_token:browser.csrf,...input});
+    check(response.status===200,'Read-only quota credential '+n+' issued after preflight');
+    const credential=JSON.parse(response.text);
+    assert.ok(typeof credential.token==='string'&&credential.token.length>0);
+    secrets.push(credential.token);
+    const admissions=[];
+    for(let i=0;i<4;i++){
+      const admission=grant(owner,{action:'r26.api.links.read',resource:apiBase+'/links',method:'GET',raw:'',idempotency:'',credential:credential.id});
+      assert.equal(JSON.parse(Buffer.from(admission.admission,'base64')).value.command,null);
+      admissions.push(admission.admission);
+    }
+    issued.push({...credential,admissions});
+  }
+  assert.equal(new Set(issued.map(c=>c.id)).size,3);
   // Private synthetic handoff only, never evidence or proxy log. Lost response semantics unchanged.
   fs.writeFileSync(path.join(root,'multi-quota-private.json'),JSON.stringify({runtime:state.runtime,issued,staffCookies:[...staffBrowser.cookies],staffEmail:staff.email}),{mode:0o600,flag:'wx'});
   saveResult('credential-preparation',{status:'PASS',runtime:state.runtime,checks:evidence.length,evidence,credentialIds:issued.map(c=>c.id),secretValuesInEvidence:false});
@@ -49,7 +69,27 @@ async function prepare(){
 async function quota(){
   const prepared=JSON.parse(fs.readFileSync(path.join(root,'multi-quota-private.json')));assert.equal(prepared.runtime,state.runtime);for(const c of prepared.issued)secrets.push(c.token);
   topology('Inspect');const m=multiState(),rows=[],cookies=new Map(prepared.staffCookies);
-  const read=async(c,index=0,expected)=>{const start=Date.now(),r=await request(apiBase+'/links',{cookies,headers:{Authorization:'Bearer '+c.token,'X-XLipa-Staging':c.admissions[index%4]}}),row={credential:c.id,start,end:Date.now(),status:r.status,serverDate:r.headers.date,serverWindow:Math.floor(Date.parse(r.headers.date)/60000)};assert.ok(!r.headers['set-cookie']&&!r.headers['access-control-allow-origin']);rows.push(row);if(expected!==undefined)assert.equal(r.status,expected,'Ordinary quota response');return row;};
+  // Keep dispatch order even when a concurrent request fails before a batch completes.
+  const journal=evidencePath('quota-reads-'+state.runtime+'.jsonl');
+  fs.writeFileSync(journal,'',{flag:'wx',mode:0o600});
+  let sequence=0;
+  const read=async(c,index=0,expected)=>{
+    const ordinal=++sequence,start=Date.now();
+    const record=status=>fs.appendFileSync(journal,JSON.stringify({ordinal,start,end:Date.now(),status})+'\n');
+    let r;
+    try {
+      r=await request(apiBase+'/links',{cookies,headers:{Authorization:'Bearer '+c.token,'X-XLipa-Staging':c.admissions[index%4]}});
+    } catch(error) {
+      record(null);
+      throw error;
+    }
+    record(r.status);
+    const row={credential:c.id,start,end:Date.now(),status:r.status,serverDate:r.headers.date,serverWindow:Math.floor(Date.parse(r.headers.date)/60000)};
+    assert.ok(!r.headers['set-cookie']&&!r.headers['access-control-allow-origin']);
+    rows.push(row);
+    if(expected!==undefined)assert.equal(r.status,expected,'Ordinary quota response');
+    return row;
+  };
   const align=async()=>{const ms=60000-Date.now()%60000+100;process.stdout.write(JSON.stringify({phase:'fresh-real-minute',milliseconds:ms})+'\n');await sleep(ms);};
   const burst=async(c,total)=>{const result=[];for(let n=0;n<total;n+=4){result.push(...await Promise.all(Array.from({length:Math.min(4,total-n)},(_,i)=>read(c,n+i))));saveResult('quota-progress',{status:'INCOMPLETE',runtime:state.runtime,rows,fullQuotaContractPass:false});if(n%20===0)process.stdout.write(JSON.stringify({phase:'ordinary-http-burst',credential:c.id,requests:result.length,elapsed:result.at(-1).end-result[0].start})+'\n');}return result;};
   const [first,second,restart]=prepared.issued;
@@ -58,6 +98,16 @@ async function quota(){
   const resetWait=(a[0].serverWindow+1)*60000-Date.now()+100;assert.ok(resetWait>0);await sleep(resetWait);const reset=await read(first,0,200);check(reset.serverWindow===a[0].serverWindow+1&&inspect().quota.find(row=>row.credential_id===first.id).count===1,'Same credential resets only in next real fixed-minute window');
   await align();const b=await burst(second,118);check(b.every(row=>row.status===200)&&new Set(b.map(row=>row.serverWindow)).size===1,'Concurrent accounting fixture reaches 118 through ordinary HTTP only');const race=await Promise.all(Array.from({length:4},(_,i)=>read(second,i)));check(race.filter(row=>row.status===200).length===2&&race.filter(row=>row.status===429).length===2&&race.every(row=>row.serverWindow===b[0].serverWindow),'Four concurrent competitors receive exactly two remaining successes and two 429s');const raced=inspect().quota.find(row=>row.credential_id===second.id);check(raced.count===120&&raced.window===b[0].serverWindow,'Concurrent durable accounting stops exactly at 120');
   await align();const beforeReads=await Promise.all([read(restart,0,200),read(restart,1,200)]),before=inspect().quota.find(row=>row.credential_id===restart.id);check(before.count===2&&beforeReads.every(row=>row.serverWindow===before.window),'Restart fixture has exactly two ordinary counted requests');topology('RestartWorkers');const after=inspect().quota.find(row=>row.credential_id===restart.id);check(JSON.stringify(after)===JSON.stringify(before),'Owned four-worker restart preserves exact durable quota bytes');const continued=await read(restart,2,200);check(continued.serverWindow===before.window,'Post-restart request continues the original minute');const rest=await burst(restart,117);check(rest.every(row=>row.status===200&&row.serverWindow===before.window),'Remaining 117 requests saturate the same post-restart quota window');const restartExcess=await read(restart,3,429);check(restartExcess.serverWindow===before.window&&inspect().quota.find(row=>row.credential_id===restart.id).count===120,'Post-restart first excess is 429 with durable count 120');
+  if(process.argv.includes('--quota-only')){
+    const account=await request('/account',{cookies,headers:{Accept:'text/html'}});
+    check(account.status===200&&account.text.includes(prepared.staffEmail)&&!account.text.includes(owner.email),'Staff browser identity survives quota exhaustion');
+    return saveResult('quota-only-'+state.runtime,{
+      status:'PASS',runtime:state.runtime,checks:evidence.length,evidence,rows,
+      saturated,independentRow,raced,restartBefore:before,restartAfter:after,
+      browserIdentityAfter429:'Staff unchanged',quotaReadsPass:true,
+      mutationChecks:'excluded',fullQuotaContractPass:false
+    });
+  }
   // Successful bearer POST proves end-to-end exact body/admission/idempotency binding.
   const exactRaw=JSON.stringify({amount_tzs:12500,currency:'TZS',description:'Multi-worker exact-byte handoff'}),exactKey='r26-m4-exact-body-order';const exactAdmission=grant(owner,{action:'r26.api.links.create',resource:apiBase+'/links',method:'POST',raw:exactRaw,idempotency:exactKey,credential:first.id});const exactHeaders={Authorization:'Bearer '+first.token,'X-XLipa-Staging':exactAdmission.admission,'Idempotency-Key':exactKey,'Content-Type':'application/json'};check((await request(apiBase+'/links',{method:'POST',body:exactRaw.replace('12500','1'),headers:exactHeaders})).status===403,'Proxy preserves exact signed payload mismatch denial');check((await request(apiBase+'/links',{method:'POST',body:exactRaw,headers:exactHeaders})).status===200,'Exact body Authorization admission and idempotency bytes reach ordinary controller');check((await request(apiBase+'/links',{method:'POST',body:exactRaw,headers:exactHeaders})).status===403,'Consumed mutation command cannot replay through proxy');
   const mutation=prepared.issued[3],raw=JSON.stringify({amount_tzs:12500,currency:'TZS',description:'Multi-worker byte binding'}),key='r26-m4-byte-binding-order';
@@ -69,4 +119,6 @@ async function quota(){
   topology('Single');const account=await request('/account',{cookies,headers:{Accept:'text/html'}});check(account.status===200&&account.text.includes(prepared.staffEmail)&&!account.text.includes(owner.email),'HTTP 429 preserves unrelated Staff browser authentication after all worker requests');
   saveResult('quota',{...result,checks:evidence.length,evidence,browserIdentityAfter429:'Staff unchanged'});
 }
-(process.argv.includes('--preflight')?preflight:process.argv.includes('--prepare')?prepare:quota)().catch(error=>{let message=String(error.stack||error);for(const secret of secrets)message=message.split(secret).join('[REDACTED]');process.stderr.write(message+'\n');process.exitCode=1;});
+const modes={'--preflight':preflight,'--prepare-reads':prepare,'--quota-only':quota};
+assert.ok(process.argv.length===3&&Object.hasOwn(modes,process.argv[2]),'Choose one explicit acceptance mode');
+modes[process.argv[2]]().catch(error=>{let message=String(error.stack||error);for(const secret of secrets)message=message.split(secret).join('[REDACTED]');process.stderr.write(message+'\n');process.exitCode=1;});

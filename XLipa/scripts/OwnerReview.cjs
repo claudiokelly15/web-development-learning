@@ -143,16 +143,19 @@ async function main() {
     prepared.push({page,label,home,pages});
   }
   if (checking) {
+    const failed = [];
     for (const {page,label,pages} of prepared) {
       for (const [url,[name]] of pages) {
         stage=label+' '+name;
         const response = await page.goto(origin+url,{timeout:90000,waitUntil:'load'});
         console.log(stage,response.status());
-        if(name==='Dashboard')assert.equal(response.status(),200);
+        if(response.status() !== 200) failed.push(stage);
       }
       assert.equal((await page.goto(origin+'/logout')).status(),403);
       assert.equal((await page.context().cookies()).length,0);
     }
+    stage = 'page verification '+failed.join(', ');
+    assert.equal(failed.length,0);
     return;
   }
   console.log('Three read-only windows open until '+expiry+' EAT. Close all three to finish early.');

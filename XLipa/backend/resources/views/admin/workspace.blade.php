@@ -35,7 +35,7 @@
             @if(!$overview->accessPage)<details class="premium-account-details"><summary>Account, capabilities and operational boundaries</summary>@endif
             @if(!$overview->accessPage)
                 <section class="dash-hero" aria-labelledby="workspace-title">
-                    <div><span class="dash-hero-label"><span aria-hidden="true">◉</span> {{ $overview->chief() ? 'PLATFORM OVERSIGHT' : 'SCOPED ADMINISTRATION' }}</span><h2 id="workspace-title">{{ $overview->chief() ? 'Application review and platform access.' : 'A focused workspace for your role.' }}</h2><p>{{ $overview->chief() ? 'Review submitted applications, inspect decision history and understand your platform permissions. Review writes are operationally disabled. Financial reporting, staff management and other planned tools are not yet implemented.' : 'Your access covers this dashboard, your own account and your permission summary. No assigned-task or case-management interface is available. Chief application review and platform financial records are outside your role.' }}</p><a class="dash-button dash-button-light" href="{{ route('admin.access') }}">View your access scope <span aria-hidden="true">↗</span></a></div>
+                    <div><span class="dash-hero-label"><span aria-hidden="true">◉</span> {{ $overview->chief() ? 'PLATFORM OVERSIGHT' : 'SCOPED ADMINISTRATION' }}</span><h2 id="workspace-title">{{ $overview->chief() ? 'Application review and platform access.' : 'A focused workspace for your role.' }}</h2><p>{{ $overview->chief() ? 'Review submitted applications, inspect decision history and understand your platform permissions. Review writes are operationally disabled. Financial reports require a separately authorized merchant scope. Staff management is unavailable.' : 'Your access covers this dashboard, your own account and your permission summary. No assigned-task or case-management interface is available. Chief application review and platform financial records are outside your role.' }}</p><a class="dash-button dash-button-light" href="{{ route('admin.access') }}">View your access scope <span aria-hidden="true">↗</span></a></div>
                     <div class="dash-hero-aside" aria-hidden="true"><span class="dash-orbit"></span><span class="dash-orbit dash-orbit-inner"></span><span class="dash-orbit-label">{{ $overview->chief() ? 'CLEAR' : 'FOCUSED' }}<br>OVERSIGHT.</span></div>
                 </section>
 
@@ -70,8 +70,13 @@
                 <section class="dash-resources" aria-labelledby="availability-title">
                     <div class="dash-section-heading"><div><p class="dash-eyebrow">OPERATIONS AVAILABILITY</p><h2 id="availability-title">What’s available today</h2></div><p>Only approved, implemented capabilities.</p></div>
                     <div class="dash-resource-grid admin-availability-grid">
-                        <article class="dash-resource admin-unavailable"><span class="dash-badge">Unavailable</span><h3>Merchant operations</h3><p>Chief Admins can open redacted application review preparation from navigation. Merchant directories, review decisions and identity processing are unavailable.</p></article>
-                        <article class="dash-resource admin-unavailable"><span class="dash-badge">Unavailable</span><h3>Financial operations</h3><p>Transactions, revenue, wallets, withdrawals and settlements are not connected. No financial totals are shown.</p></article>
+                        @if($overview->chief())
+                            <article class="dash-resource"><span class="dash-badge">Read-only</span><h3>Application review</h3><p>Inspect submitted applications and recorded decisions. Operational decisions are disabled.</p><a href="{{ route('admin.applications') }}">Open application review</a></article>
+                            <article class="dash-resource"><span class="dash-badge">Restricted</span><h3>Financial reports</h3><p>Reports require a separately authorized merchant scope. This dashboard does not grant access to funds.</p><a href="{{ route('admin.reports') }}">Open scoped reports</a></article>
+                        @else
+                            <article class="dash-resource admin-unavailable"><span class="dash-badge">Not permitted</span><h3>Application review</h3><p>Only Chief Admins can inspect submitted applications and recorded decisions.</p></article>
+                            <article class="dash-resource admin-unavailable"><span class="dash-badge">Not permitted</span><h3>Financial reports</h3><p>Your Staff Admin role does not include financial reporting or funds access.</p></article>
+                        @endif
                         <article class="dash-resource admin-unavailable"><span class="dash-badge">Unavailable</span><h3>Platform management</h3><p>Staff changes, audit-record browsing, provider tools and system settings are not enabled.</p></article>
                     </div>
                 </section>

@@ -1,5 +1,23 @@
 # R2.7 source implementation and isolated review — 11 December 2026
 
+## Recovery verification — 22 December 2026
+
+Verified the Windows owner and expired manifest for the lab ending 0ca7. The new archive-web mode of Test-R27-Recovery.php validated the signed release, store, interruption, fixture and request sequence against the actual worker log and the two retained snapshots. Requests 51 and 55 reached port 18765 with 503 and 403 respectively inside the signed interruption window. Request 56 returned 200. All 16 retained exit markers were zero. The final command digest was `c10ef1280f9872c385b41e49815cb34e28cb16d3ee7b71e9ca1d6e88255bad69` with 25 completed and the one unresolved preference command. No command was sent to that generation.
+
+Earlier merchant approval and rejection, financial certification, nine HTTP artifacts, nine browser checks, 31 frontend checks, five fictional receipts and four preference modes remain credited to their original executions. No historical test count was added to the estimate a second time.
+
+R2.6 now requires explicit runner mode selection. The quota-only path stops before mutation grants. Its isolated simulation covered 366 reads and the Staff identity check. Ordinary quota acceptance remains outstanding and cannot share the owner listener. Accepted core estimate remains approximately 70% (+0 percentage points).
+
+### Private owner handoff on 5c74878c
+
+New generation ending 462c in the private copy ending f045 expires 23 December 2026 at 07:24:58 EAT. The first worker health timeout rolled back to the owned single listener. The bootstrap wrapper exited 1 without a private exit file. The recovered Workers wrapper returned 0 but its child exit file was empty. Independent topology inspection and the onboarding runner both exited 0. Approval, rejection and cross-tenant denial passed. All 14 onboarding commands completed.
+
+Compared the fresh store and nine fixture command IDs with the previous generation before execution. Both notification sweeps, preparation, simulated payout, certification and verification passed. The five fictional deliveries in this lab are pending. The prior five recorded receipts remain separate.
+
+CheckReview now fails on any unavailable menu page. The private run exited 0 with seven Merchant, five Chief Admin and two Staff Admin pages returning 200. This includes both reports and both application decision pages. Each browser context denied logout with 403 and held no browser cookies. The proxy recorded 63 responses with 200 and three login redirects with 302 during the check. The pre-review and post-review owner integrity results were identical at 25 completed and zero unresolved, digest `3a0cd3ec38371e5213525dc94c220d6e2c3d262e6fec7a3eb0a019078f492361`. See XLIPA_OWNER_TESTING.md.
+
+The handoff is ready for manual review. This single successful Chief report does not establish sustained reliability or erase previous timeouts. The R2.6 per-request journal separately passed offline checks for failed transport, 503, 429 and omission of private values. Ordinary quota testing requires exclusive access to the same ports in another generation. R2.8 integrated sign-off and R3–R7 remain open. All operational restrictions continue.
+
 ## Recovery and ordinary-web acceptance — 21 December 2026
 
 Baseline b14a7c8. R2.7 remains in progress. Accepted core estimate stays at approximately 70% (+0 points). Preserve the operational, provider, public-access and deployment NO-GO. The entries below this section are historical.

@@ -32,7 +32,7 @@ final class StagingIngressAuthority
         }
         StagingIdentity::check($v['purpose'] === self::PURPOSE && $v['pins'] === self::pins());
         StagingIdentity::check(is_string($v['id']) && preg_match('/^[a-f0-9]{32}$/D', $v['id']) === 1);
-        StagingIdentity::check(in_array($v['phase'], ['bootstrap', 'onboarding', 'p10'], true));
+        StagingIdentity::check(in_array($v['phase'], ['bootstrap', 'onboarding', 'p10', 'quota'], true));
         StagingIdentity::check(is_int($v['issued']) && is_int($v['expires']) && $v['issued'] <= $now && $v['expires'] > $now && $v['expires'] <= $context['expires'] && $v['expires'] - $v['issued'] <= 28800);
         StagingIdentity::check(is_array($v['merchants']) && array_is_list($v['merchants']) && count($v['merchants']) >= 1 && count($v['merchants']) <= 2 && count(array_unique($v['merchants'])) === count($v['merchants']));
         foreach ([$v['merchants'], $v['applications']] as $ids) {
@@ -102,6 +102,10 @@ final class StagingIngressAuthority
         if ($phase === 'p10') {
             StagingP10Authority::runtime();
         }
+        if ($phase === 'quota') {
+            StagingIdentity::check(! StagingP10Authority::enabled($context));
+            StagingDeveloperAuthority::runtime();
+        }
         $applications = DB::table('merchant_applications')->whereIn('merchant_id', $merchants)->orderBy('id')->pluck('id')->all();
         $v = [...array_intersect_key($context, array_flip(['namespace'])), 'purpose' => self::PURPOSE];
         foreach (['issuer', 'runtime', 'generation', 'release', 'origin', 'store', 'headers', 'schemas'] as $key) {
@@ -119,7 +123,7 @@ final class StagingIngressAuthority
 
     public static function transition(?array $previous, array $actors, string $phase): void
     {
-        StagingIdentity::check($previous === null ? $phase === 'bootstrap' : ($actors === $previous['actors'] && (($previous['phase'] === 'bootstrap' && $phase === 'onboarding') || ($previous['phase'] === 'onboarding' && in_array($phase, ['onboarding', 'p10'], true)))));
+        StagingIdentity::check($previous === null ? $phase === 'bootstrap' : ($actors === $previous['actors'] && (($previous['phase'] === 'bootstrap' && $phase === 'onboarding') || ($previous['phase'] === 'onboarding' && in_array($phase, ['onboarding', 'p10', 'quota'], true)))));
     }
 
     public static function secret(array $context): string

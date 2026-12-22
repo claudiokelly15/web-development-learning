@@ -9,7 +9,8 @@ Identity::check(PHP_SAPI === 'cli' && count($argv) === 5);
 [, $lab, $id, $release, $stage] = $argv;
 Identity::check(preg_match('/^XLipaLab-[a-f0-9]{32}$/D', $lab) === 1);
 Identity::check(preg_match('/^run-[a-f0-9]{32}$/D', $id) === 1);
-Identity::check(in_array($stage, ['archive', 'before', 'after'], true));
+Identity::check(in_array($stage, ['archive', 'archive-web', 'before', 'after', 'owner'], true));
+$archived = in_array($stage, ['archive', 'archive-web'], true);
 $anchor = str_replace('\\', '/', getenv('LOCALAPPDATA')).'/'.$lab.'/scripts/.staging';
 $root = $anchor.'/'.$id;
 $trust = Identity::read($anchor.'/issuer-public.json');
@@ -23,14 +24,27 @@ $signed = function (string $name) use ($root, $public, $id, $release) {
 $manifest = $signed('manifest');
 $plan = $signed('r27-ingress');
 $program = $signed('r27-program');
-$checkpoint = $signed('r27-interruption');
 Identity::check($plan['phase'] === 'p10' && $manifest['issuer'] === $trust['issuer']);
-Identity::check(($manifest['expires'] <= time()) === ($stage === 'archive'));
-foreach ([$plan, $program, $checkpoint] as $record) {
-    Identity::check($record['store'] === $manifest['store']);
+Identity::check(($manifest['expires'] <= time()) === $archived);
+if ($stage === 'owner') {
+    Identity::check($release === Identity::release() && !file_exists($root.'/retired'));
+    $fixture = $signed('r27-verified-fixture-result');
+    $chain = $signed('r27-fixture-plan');
+    foreach ([$plan, $program, $fixture, $chain] as $record) {
+        Identity::check($record['store'] === $manifest['store']);
+    }
+    Identity::check($fixture['plan'] === $plan['id'] && $chain['plan'] === $plan['id']
+        && $fixture['merchant'] === $chain['merchant'] && $fixture['actor'] === $chain['actor']
+        && count($fixture['deliveries']) === 5 && count($chain['commands']) === 9
+        && count(array_unique($chain['commands'])) === 9);
+} else {
+    $checkpoint = $signed('r27-interruption');
+    foreach ([$plan, $program, $checkpoint] as $record) {
+        Identity::check($record['store'] === $manifest['store']);
+    }
+    Identity::check($checkpoint['purpose'] === 'fictional-r27-after-begin' && $checkpoint['action'] === 'r27.preferences.update');
+    Identity::check($checkpoint['resource'] === '/merchants/'.$checkpoint['merchant'].'/notifications/preferences');
 }
-Identity::check($checkpoint['purpose'] === 'fictional-r27-after-begin' && $checkpoint['action'] === 'r27.preferences.update');
-Identity::check($checkpoint['resource'] === '/merchants/'.$checkpoint['merchant'].'/notifications/preferences');
 $claims = glob($root.'/workflow-command-*.claimed');
 Identity::check(count($claims) === count(glob($root.'/workflow-command-*.outcome')));
 $hashes = [];
@@ -46,11 +60,18 @@ foreach ($claims as $claim) {
     }
     $hashes[$match[1]] = [hash_file('sha256', Identity::path($claim)), hash('sha256', $state)];
 }
+if ($stage === 'owner') {
+    Identity::check(!$pending && count($claims) === 25 && !array_diff($chain['commands'], array_keys($hashes)));
+    echo Identity::encode(['stage' => $stage, 'completed' => count($claims), 'unresolved' => 0,
+        'commands' => hash('sha256', Identity::encode($hashes)), 'expires' => $manifest['expires']]).PHP_EOL;
+    exit(0);
+}
 Identity::check($pending === [$checkpoint['command']]);
-if ($stage === 'archive') {
+if ($archived) {
     $fixture = $signed('r27-verified-fixture-result');
     Identity::check($fixture['store'] === $manifest['store'] && count($fixture['deliveries']) === 5);
-} else {
+}
+if ($stage !== 'archive') {
     $held = Identity::read($root.'/r27-interruption-evidence.json');
     Identity::check($held['command'] === $pending[0] && $held['status'] === 503 && $held['release'] === $release && $held['runtime'] === $id);
     Identity::check($held['resource'] === $checkpoint['resource']);
@@ -70,7 +91,7 @@ if ($stage === 'archive') {
     // Subsequent manual sessions may include unrelated timeout events.
     $sequence = 0;
     $steps = ['onboarding', 'interruption'];
-    if ($stage === 'after') {
+    if ($stage !== 'before') {
         $steps[] = 'replay';
     }
     foreach ($steps as $step) {
@@ -87,6 +108,18 @@ if ($stage === 'archive') {
     }
     Identity::check(array_column($observations ?? [], 0) === array_slice($steps, 1));
     Identity::check($observations[0][4]);
+    if ($stage === 'archive-web') {
+        $snapshots = [];
+        Identity::check($observations[1][4] && $observations[1][1] > $observations[0][1]);
+        foreach (['before', 'after'] as $phase) {
+            $snapshot = Identity::read(dirname($anchor, 2).'/.recovery/'.$phase.'.json');
+            Identity::check($snapshot['stage'] === $phase && $snapshot['unresolved'] === 1
+                && $snapshot['checkpoint'] === hash('sha256', Identity::encode($checkpoint))
+                && $snapshot['web'] === array_slice($observations, 0, $phase === 'before' ? 1 : 2));
+            $snapshots[] = [$snapshot['commands'], $snapshot['completed']];
+        }
+        Identity::check($snapshots[0] === $snapshots[1]);
+    }
 }
 echo Identity::encode(['stage' => $stage, 'completed' => count($claims) - 1, 'unresolved' => 1,
     'commands' => hash('sha256', Identity::encode($hashes)), 'checkpoint' => hash('sha256', Identity::encode($checkpoint)),

@@ -30,8 +30,7 @@ final class StagingP10Services
 
     public function __construct()
     {
-        StagingP10Authority::current();
-        $context = StagingP10Authority::runtime();
+        [, $context] = StagingP10Authority::currentWithContext();
         $registry = StagingIdentity::read($context['root'].'/r27-recipients.json');
         $command = StagingP10Authority::current();
         $owner = User::query()->findOrFail(Merchant::query()->findOrFail($command['merchant'])->created_by_user_id);
