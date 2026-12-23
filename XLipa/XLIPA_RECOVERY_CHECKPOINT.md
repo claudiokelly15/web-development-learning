@@ -1,3 +1,27 @@
+# Recovery · 23 December 2026
+
+## Final quota state · stopped
+
+The c066 lab is stopped. Do not restart or repeat any steps. V7 and V11 together established the ordinary read windows. V7 reached 120 successes in 54.137 seconds, then 429, credential isolation, real-minute reset and the 118 plus four race with two successes and two denials. Its restart crossed windows, as did V8 and V10. V9 restarted workers but the client stalled waiting for pipe closure. Only the identified client was stopped. V11 required verified output and native PowerShell exit and passed the separate restart, same-minute saturation, first excess 429 and Staff session checks. Preserve every failed run.
+
+Test-R26-Quota-Evidence.cjs verified 366 selected responses offline against pinned reports and corresponding journals. Final signed inspection, financial readiness and owned stop exited 0. All five ports were clear. The final three counters were 1, 120 and 120. Ledger journals, withdrawals, confirmations and webhook rows were zero. No new mutation acceptance is claimed. The private original, intermediate clients and all records remain in place. The workspace runner now requires an already enabled signed developer program. For a future independent generation perform developer-enable once as a separate recorded setup operation before preflight. Never run it on an existing or uncertain program.
+
+## Quota generation c066
+
+The owner approved onboarding plan 38d9ccba83152a34315762bd89849cd3. Pre-onboarding inspection and onboarding exited 0. All 14 workflow claims have completed outcomes. Final tenant denial was 404. Do not repeat setup, onboarding, submissions, Chief decisions, developer enable, transition or credential issuance.
+
+The original preflight enabled the developer program then failed to receive an asynchronous HTTP denial after client FIN. V2 repeated the enable call in error. The existing guard denied it before writes. V3 used signed status only and passed preflight. quotaPhase and prepareReads exited 0. Three links:read credentials exist only in the private generation. V3 measured 120 HTTP 200 responses in 69.422 seconds split 100 and 20 across real minutes. V4 and V5 each stopped on one HTTP 500. Durable counts matched all requests including the failed responses (33 and 12 respectively). Cause unconfirmed. V6 measured 120 successful reads in 61.663 seconds across two minutes. Keep all journals and failure markers. Never retry a failed request or treat elapsed time alone as acceptance.
+
+## Approved quota bootstrap · update
+
+Plan 9ce3cd5f25060e93771f1168645e53ea was approved and used once in the private lab ending c066. Initial worker health check timed out at R26-Four-Worker.ps1 line 147 and rolled back to single. The owned Workers handoff logged success without a captured native exit. Independent Start-R27-Ingress Inspect exited 0. Signed transition exited 0 and ingress-status confirmed onboarding plan 38d9ccba83152a34315762bd89849cd3, same expiry 24 December 06:43:17 EAT. Do not repeat bootstrap or transition. Inspect private markers, current phase, expiry and ownership before further execution. No quota acceptance inferred from worker health.
+
+## Earlier recovery and preparation
+
+Owner lab ending f045 has closeInspect, closeIntegrity and closeStop exits 0. Preserve it. The later lab XLipaLab-1f335ab625984cb59023ad9578c0c84c, run-ee0473f720bf9816f68ec2b197df9868, release b4ed96951d6e148aa7d8a45cfcce51f224751f937a7ed2164d27e64c4f51438c expired at 08:22:13 EAT. Test-R27-Recovery.php archive-onboarding verified 14 completed and zero unresolved, digest 725cb7d026b070285976177fdc3c78d224fc69eaa33094e1bc7d7c9706ba0d88. Never resume it. Longest recorded proxy response was 12,759 ms. No quota acceptance there.
+
+Fresh private quota copy XLipaLab-b9bcf21e0b194d41a14f6ea342c5c066, run-cdc580fb4ae9ab5f93a7f6c9b8728679, release 3e1cc8853c6e0cee982fa55f3ed9ca49e74d18121a990f33283d6325d28bb805. Provision, four fictional accounts and bootstrap plan creation completed once. Signed ingress-status confirmed plan 9ce3cd5f25060e93771f1168645e53ea expiring 24 December 06:43:17 EAT. One offline check took 2,096 ms. No bootstrap or listener started. Start-R27-Ingress.ps1 requires separate exact plan approval. Recheck expiry, private markers, pins and port ownership before proceeding. Never repin or extend an expired generation.
+
 # Recovery · 22 December 2026
 
 The 21 December session expired. Never relaunch it. Offline archive-web verification passed for the signed release below, with 25 completed and one unresolved. The recorded interruption and denial both preceded checkpoint expiry. Preserve the entire lab.

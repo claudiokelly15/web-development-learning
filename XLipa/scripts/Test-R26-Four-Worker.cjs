@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),Module=require('node:module');
 const assert=require('node:assert/strict');
-assert.ok(process.argv.length===3&&['--preflight','--prepare-reads','--quota-only'].includes(process.argv[2]),'Explicit quota lab mode required');
+assert.ok(process.argv.length===3&&['--preflight','--prepare-reads','--quota-only','--restart-only'].includes(process.argv[2]),'Explicit quota lab mode required');
 const anchor=path.join(__dirname,'.staging');
 const {runtime}=JSON.parse(fs.readFileSync(path.join(anchor,'server.json'),'utf8'));
 const plan=require('./r26-four-worker-proxy.cjs').runtimeContext(runtime);

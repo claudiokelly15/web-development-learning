@@ -9,8 +9,9 @@ Identity::check(PHP_SAPI === 'cli' && count($argv) === 5);
 [, $lab, $id, $release, $stage] = $argv;
 Identity::check(preg_match('/^XLipaLab-[a-f0-9]{32}$/D', $lab) === 1);
 Identity::check(preg_match('/^run-[a-f0-9]{32}$/D', $id) === 1);
-Identity::check(in_array($stage, ['archive', 'archive-web', 'before', 'after', 'owner'], true));
-$archived = in_array($stage, ['archive', 'archive-web'], true);
+$onboarding = $stage === 'archive-onboarding';
+Identity::check($onboarding || in_array($stage, ['archive', 'archive-web', 'before', 'after', 'owner'], true));
+$archived = $onboarding || in_array($stage, ['archive', 'archive-web'], true);
 $anchor = str_replace('\\', '/', getenv('LOCALAPPDATA')).'/'.$lab.'/scripts/.staging';
 $root = $anchor.'/'.$id;
 $trust = Identity::read($anchor.'/issuer-public.json');
@@ -23,10 +24,19 @@ $signed = function (string $name) use ($root, $public, $id, $release) {
 };
 $manifest = $signed('manifest');
 $plan = $signed('r27-ingress');
-$program = $signed('r27-program');
-Identity::check($plan['phase'] === 'p10' && $manifest['issuer'] === $trust['issuer']);
+Identity::check($plan['phase'] === ($onboarding ? 'onboarding' : 'p10') && $manifest['issuer'] === $trust['issuer']);
+if (!$onboarding) {
+    $program = $signed('r27-program');
+}
 Identity::check(($manifest['expires'] <= time()) === $archived);
-if ($stage === 'owner') {
+if ($onboarding) {
+    Identity::check($plan['store'] === $manifest['store'] && $plan['issuer'] === $trust['issuer']
+        && $plan['expires'] <= $manifest['expires']);
+    $complete = Identity::read($root.'/r27-onboarding-complete.json');
+    Identity::check($complete['runtime'] === $id && $complete['release'] === $release
+        && $complete['handoff'] === Identity::read($root.'/browser-acceptance-handoff.json')
+        && $complete['handoff']['owner']['merchant'] === $plan['merchants'][0]);
+} elseif ($stage === 'owner') {
     Identity::check($release === Identity::release() && !file_exists($root.'/retired'));
     $fixture = $signed('r27-verified-fixture-result');
     $chain = $signed('r27-fixture-plan');
@@ -60,8 +70,9 @@ foreach ($claims as $claim) {
     }
     $hashes[$match[1]] = [hash_file('sha256', Identity::path($claim)), hash('sha256', $state)];
 }
-if ($stage === 'owner') {
-    Identity::check(!$pending && count($claims) === 25 && !array_diff($chain['commands'], array_keys($hashes)));
+if ($stage === 'owner' || $onboarding) {
+    Identity::check(!$pending && count($claims) === ($onboarding ? 14 : 25));
+    Identity::check($onboarding || !array_diff($chain['commands'], array_keys($hashes)));
     echo Identity::encode(['stage' => $stage, 'completed' => count($claims), 'unresolved' => 0,
         'commands' => hash('sha256', Identity::encode($hashes)), 'expires' => $manifest['expires']]).PHP_EOL;
     exit(0);

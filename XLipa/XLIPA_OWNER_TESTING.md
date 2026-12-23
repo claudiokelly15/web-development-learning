@@ -1,6 +1,8 @@
 ﻿# XLipa read-only owner review
 
-## Start
+**Expired and stopped on 23 December 2026.** The instructions below are historical. Do not run them or open the address during quota testing. The separate quota lab uses the same loopback ports and is unavailable for owner review.
+
+## Historical start instructions
 
 The signed local site is `http://127.0.0.2:18762`. Use the launcher below for private sign-in. The review menu is available only inside its controlled windows. On the owning Windows account, open PowerShell and run these two lines once. Keep the console open.
 
